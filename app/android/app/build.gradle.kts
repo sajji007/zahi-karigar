@@ -18,7 +18,8 @@ plugins {
 
 android {
     namespace = "pk.zahitech.zahi_karigar"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications and androidx.core need Android API 37 to compile.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
