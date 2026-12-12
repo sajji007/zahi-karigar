@@ -1,0 +1,19 @@
+# Build outputs
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+installer/Output/
+installer/redist/*.dll
+
+# Secrets: never commit these
+*.zkkey
+*.key
+*.zkl
+issued_licenses.jsonl
+issued/
+key.properties
+local.properties
+*.jks
+*.keystore
+*.pem

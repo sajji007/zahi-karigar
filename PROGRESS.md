@@ -1,0 +1,40 @@
+# Zahi Karigar — build progress
+
+Working notes for whoever continues this build. Updated: 2026-12-12.
+
+## Layout
+- `app/` — Flutter app (one codebase: Android "Zahi Karigar Mobile" + Windows "Zahi Karigar Pro").
+- `license_generator/` — Zahi Tech License Generator (desktop Flutter app).
+- `packages/zahi_license/` — pure Dart licence signing/verification + `zkl` CLI.
+- `installer/` — Inno Setup scripts. `scripts/` — build and test scripts.
+- `docs/` — all written deliverables (index in docs/README.md).
+
+## Environment facts (development machine)
+- Flutter 3.50.3 / Dart 3.14.3. Linux desktop builds work (GTK installed); both apps built and run under Xvfb.
+- Android SDK download blocked (dl.google.com 403) → APK/AAB NOT built.
+- Windows builds need a Windows PC → NOT built.
+
+## Stage status
+| Stage | Status |
+|---|---|
+| Database schema v1 (40 tables), migrations with safety copy, seed | done, tested |
+| Services (all modules) | done, tested |
+| UI screens EN/UR, RTL, phone + PC layouts | done, smoke-tested |
+| Urdu translations (~1000 strings + patterns) | done, completeness test |
+| PDFs (documents + 19 reports, A4/80/58 mm, EN/UR) | done, tested |
+| Licensing package | done, 16 tests |
+| License Generator app | done, 8 tests, Linux build driven end to end |
+| Installers / build scripts | written, unverified (need Windows / Android SDK) |
+| Docs (build, Drive, licensing, manuals EN/UR, technical, schema, tests, security, features, limitations) | done |
+
+Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
+
+## Next steps (need Zahi Tech / real devices)
+1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.
+2. Create the licence signing key in the generator; back it up to USB; use its public key in builds.
+3. Create the Android release keystore and keep it safe.
+4. Device tests: camera, notifications, printers (A4 + thermal), WhatsApp, USB/E: backups, installer upgrade.
+5. Optional: Google Drive setup (docs/GOOGLE_DRIVE_SETUP.md), Urdu proof-reading, Windows code signing certificate.
+
+## Bugs found by tests and fixed
+See docs/TEST_REPORT.md, "Bugs found by testing".

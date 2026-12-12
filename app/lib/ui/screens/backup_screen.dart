@@ -1,0 +1,386 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/permissions.dart';
+import '../../l10n/strings.dart';
+import '../../platform/drive_backup.dart';
+import '../../platform/platform.dart';
+import '../../services/backup_service.dart';
+import '../app_state.dart';
+import '../common.dart';
+
+class BackupScreen extends StatefulWidget {
+  const BackupScreen({super.key});
+  @override
+  State<BackupScreen> createState() => _BackupScreenState();
+}
+
+class _BackupScreenState extends State<BackupScreen> {
+  int token = 0;
+  bool busy = false;
+
+  void _reload() => setState(() => token++);
+
+  Future<Map<String, String?>> _load() async {
+    final st = svc(context).settings;
+    return {
+      'dir': await st.get('backup_dir') ?? await PlatformInfo.defaultBackupDir(),
+      'keep': await st.get('backup_keep') ?? '14',
+      'auto': await st.get('auto_backup') ?? (PlatformInfo.isDesktop ? '1' : '0'),
+      'last': await st.get('last_backup_at'),
+      'last_file': await st.get('last_backup_file'),
+      'error': await st.get('last_backup_error'),
+    };
+  }
+
+  Future<T?> _busy<T>(Future<T> Function() f, {String? success}) async {
+    setState(() => busy = true);
+    try {
+      return await guard(context, f, success: success);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Backup & Restore'))),
+      body: AsyncView<Map<String, String?>>(
+        reloadToken: token,
+        load: _load,
+        builder: (c, v) => ListView(padding: const EdgeInsets.all(12), children: [
+          if (busy) const LinearProgressIndicator(),
+          SectionCard(title: tr('Backup now'), children: [
+            KV(tr('Backup folder'), v['dir']!),
+            KV(tr('Last backup'), v['last'] == null ? tr('Never') : v['last']!.replaceFirst('T', ' ').substring(0, 16)),
+            if (v['error'] != null) Text('${tr('Last error')}: ${v['error']}', style: const TextStyle(color: Colors.red)),
+            const Gap(),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(
+                icon: const Icon(Icons.backup),
+                label: Text(tr('Back up now')),
+                onPressed: busy || !app.can(Perm.backup) ? null : () => _backupTo(v['dir']!),
+              ),
+              if (PlatformInfo.isDesktop)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.usb),
+                  label: Text(tr('Back up to USB / other folder')),
+                  onPressed: busy || !app.can(Perm.backup) ? null : _backupToPicked,
+                ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.share),
+                label: Text(tr('Back up and share file')),
+                onPressed: busy || !app.can(Perm.backup) ? null : () => _backupAndShare(v['dir']!),
+              ),
+            ]),
+          ]),
+          if (app.can(Perm.settings) && !app.readOnly)
+            SectionCard(title: tr('Automatic backup'), children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Back up automatically once a day')),
+                subtitle: Text(tr('Runs after login when the last backup is older than 24 hours')),
+                value: v['auto'] == '1',
+                onChanged: (x) => _setSetting('auto_backup', x ? '1' : '0'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Change backup folder')),
+                subtitle: Text(v['dir']!),
+                trailing: const Icon(Icons.folder_open),
+                onTap: PlatformInfo.isDesktop ? _pickFolder : null,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Keep automatic backups')),
+                subtitle: Text(tr('Older automatic backups are deleted. Manual and safety backups are never deleted.')),
+                trailing: Text(v['keep']!),
+                onTap: () async {
+                  final t = await askText(context, tr('Keep automatic backups'), initial: v['keep']!, keyboard: TextInputType.number);
+                  final n = int.tryParse(t ?? '');
+                  if (n != null && n >= 1) await _setSetting('backup_keep', '$n');
+                },
+              ),
+            ]),
+          if (app.can(Perm.restore)) _RecoveryKeyCard(),
+          _driveCard(app),
+          if (app.can(Perm.restore))
+            SectionCard(title: tr('Restore'), children: [
+              Text(tr('Restoring replaces ALL current data with the data in the backup. '
+                  'A safety backup of the current data is made first. You will see what is inside the backup before anything changes.')),
+              const Gap(),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.restore),
+                label: Text(tr('Restore from a backup file')),
+                onPressed: busy ? null : _restoreFromFile,
+              ),
+            ]),
+          SectionCard(title: tr('Backup history'), children: [
+            AsyncView<List<Map<String, Object?>>>(
+              reloadToken: token,
+              load: () => svc(context).backup.history(),
+              builder: (c, rows) => rows.isEmpty
+                  ? Text(tr('No backups yet'))
+                  : Column(children: [
+                      for (final r in rows.take(30))
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(r['status'] == 'ok' ? Icons.check_circle : Icons.error,
+                              color: r['status'] == 'ok' ? Colors.green : Colors.red),
+                          title: Text('${(r['at'] as String).replaceFirst('T', ' ').substring(0, 16)} · ${tr(r['kind'] as String)}'),
+                          subtitle: Text(r['status'] == 'ok'
+                              ? '${r['file_name']} · ${((r['size_bytes'] as int? ?? 0) / 1024).toStringAsFixed(0)} KB'
+                              : '${r['message'] ?? ''}'),
+                          trailing: r['status'] == 'ok' && r['file_name'] != null
+                              ? IconButton(
+                                  tooltip: tr('Verify'),
+                                  icon: const Icon(Icons.fact_check),
+                                  onPressed: () => _verify(p.join(r['destination'] as String, r['file_name'] as String)),
+                                )
+                              : null,
+                        ),
+                    ]),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _setSetting(String k, String v) async {
+    await guard(context, () => svc(context).settings.put(k, v));
+    _reload();
+  }
+
+  Future<void> _pickFolder() async {
+    final d = await FilePicker.getDirectoryPath(dialogTitle: tr('Choose backup folder'));
+    if (d != null) await _setSetting('backup_dir', d);
+  }
+
+  Future<String?> _backupTo(String dir) async {
+    final f = await _busy(() => svc(context).backup.create(dir), success: tr('Backup saved'));
+    _reload();
+    return f;
+  }
+
+  Future<void> _backupToPicked() async {
+    final d = await FilePicker.getDirectoryPath(dialogTitle: tr('Choose USB drive or folder'));
+    if (d != null) await _backupTo(d);
+  }
+
+  Future<void> _backupAndShare(String dir) async {
+    final f = await _backupTo(dir);
+    if (f == null || !mounted) return;
+    await guard(context, () => SharePlus.instance.share(ShareParams(files: [XFile(f)], title: p.basename(f))));
+  }
+
+  Future<void> _verify(String file) async {
+    if (!await File(file).exists()) {
+      if (!mounted) return;
+      toast(context, tr('File not found. It may have been moved or deleted.'), error: true);
+      return;
+    }
+    final ok = await _busy(() => svc(context).backup.verify(file));
+    if (!mounted || ok == null) return;
+    toast(context, ok ? tr('Backup is complete and readable') : tr('Backup failed the check'), error: !ok);
+  }
+
+  Widget _driveCard(AppState app) {
+    if (!DriveBackup.supported) return const SizedBox.shrink();
+    return SectionCard(title: tr('Google Drive'), children: [
+      if (!DriveBackup.configured) ...[
+        Text(tr('Direct Google Drive backup is not set up in this build yet. '
+            'You can still use "Back up and share file" and choose Google Drive to save the backup in your own Drive.')),
+      ] else ...[
+        Text(tr('Backups go to YOUR own Google Drive, in the folder "Zahi Karigar Backups". '
+            'Files are encrypted; Google cannot read them without your recovery key.')),
+        if (DriveBackup.account != null) KV(tr('Signed in as'), DriveBackup.account!.email),
+        const Gap(),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+            icon: const Icon(Icons.cloud_upload),
+            label: Text(tr('Back up to Google Drive')),
+            onPressed: busy || !app.can(Perm.backup)
+                ? null
+                : () async {
+                    final dir = await svc(context).settings.get('backup_dir') ?? await PlatformInfo.defaultBackupDir();
+                    final f = await _backupTo(dir);
+                    if (f == null || !mounted) return;
+                    await _busy(() => DriveBackup.upload(f), success: tr('Uploaded to Google Drive'));
+                    _reload();
+                  },
+          ),
+          if (app.can(Perm.restore))
+            OutlinedButton.icon(
+              icon: const Icon(Icons.cloud_download),
+              label: Text(tr('Restore from Google Drive')),
+              onPressed: busy ? null : _restoreFromDrive,
+            ),
+          if (DriveBackup.account != null)
+            TextButton(
+              onPressed: () async {
+                await guard(context, DriveBackup.signOut);
+                _reload();
+              },
+              child: Text(tr('Sign out of Google')),
+            ),
+        ]),
+      ],
+    ]);
+  }
+
+  Future<void> _restoreFromDrive() async {
+    final files = await _busy(DriveBackup.list);
+    if (files == null || !mounted) return;
+    if (files.isEmpty) {
+      toast(context, tr('No backups found in your Google Drive'));
+      return;
+    }
+    final pick = await showDialog<DriveFileInfo>(
+      context: context,
+      builder: (c) => SimpleDialog(title: Text(tr('Choose a backup')), children: [
+        for (final f in files)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, f),
+            child: ListTile(
+                title: Text(f.name), subtitle: Text(f.created?.toLocal().toString().substring(0, 16) ?? '')),
+          ),
+      ]),
+    );
+    if (pick == null || !mounted) return;
+    final dir = p.join((await PlatformInfo.dataDir()).path, 'incoming');
+    final path = await _busy(() => DriveBackup.download(pick, dir));
+    if (path != null) await _restore(path);
+  }
+
+  Future<void> _restoreFromFile() async {
+    final dir = p.join((await PlatformInfo.dataDir()).path, 'incoming');
+    if (!mounted) return;
+    final path = await guard(context, () => pickFileCopy(destDir: dir));
+    if (path == null) return;
+    if (!path.endsWith(BackupService.ext)) {
+      if (mounted) toast(context, tr('Choose a Zahi Karigar backup file (.zkbak)'), error: true);
+      return;
+    }
+    await _restore(path);
+  }
+
+  Future<void> _restore(String file) async {
+    String? key;
+    var pv = await _busyPreview(file, null);
+    if (pv == null && mounted) {
+      // Maybe the backup was made with another recovery key (another device).
+      key = await askText(context, tr('Recovery key of that backup'), hint: 'XXXXX-XXXXX-XXXXX-XXXXX');
+      if (key == null) return;
+      pv = await _busyPreview(file, key);
+    }
+    if (pv == null || !mounted) return;
+    final h = pv.header;
+    final typed = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Restore this backup?')),
+        content: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            KV(tr('Business'), '${h['business']}'),
+            KV(tr('Made on'), '${h['created_at']}'.replaceFirst('T', ' ').substring(0, 16)),
+            KV(tr('Last entry in it'), pv!.lastActivity.replaceFirst('T', ' ')),
+            KV(tr('Check'), pv.integrityOk ? tr('OK') : tr('FAILED')),
+            const Divider(),
+            for (final e in pv.counts.entries) KV(tr(e.key), '${e.value}'),
+            const Divider(),
+            Text(tr('All current data will be replaced. A safety backup is made first.'),
+                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            const Gap(),
+            Text(tr('Type RESTORE to confirm')),
+            TextField(controller: typed, autofocus: true),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: pv.integrityOk ? () => Navigator.pop(c, true) : null,
+            child: Text(tr('Restore')),
+          ),
+        ],
+      ),
+    );
+    try {
+      await File(pv.tempDbPath).parent.delete(recursive: true);
+    } catch (_) {}
+    if (go != true || !mounted) return;
+    final app = context.read<AppState>();
+    final safety = await _busy(() => app.restoreBackup(file, confirmation: typed.text, key: key));
+    if (safety != null && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Restore finished')),
+          content: Text('${tr('Please log in again. Your old data was saved as a safety backup')}:\n$safety'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
+        ),
+      );
+    }
+  }
+
+  Future<BackupPreview?> _busyPreview(String file, String? key) async {
+    setState(() => busy = true);
+    try {
+      return await svc(context).backup.preview(file, key: key);
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+      return null;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+}
+
+class _RecoveryKeyCard extends StatefulWidget {
+  @override
+  State<_RecoveryKeyCard> createState() => _RecoveryKeyCardState();
+}
+
+class _RecoveryKeyCardState extends State<_RecoveryKeyCard> {
+  String? key;
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(title: tr('Backup recovery key'), children: [
+      Text(tr('Every backup is locked with this key. Without it a backup cannot be opened on a new phone or computer. '
+          'Write it on paper and keep it safe. Zahi Tech cannot recover it.')),
+      const Gap(),
+      if (key == null)
+        OutlinedButton.icon(
+          icon: const Icon(Icons.key),
+          label: Text(tr('Show recovery key')),
+          onPressed: () async {
+            final ok = await confirm(context, tr('Make sure nobody else can see your screen.'), title: tr('Show recovery key'));
+            if (!ok || !context.mounted) return;
+            final k = await guard(context, () => svc(context).backup.recoveryKey());
+            if (k != null) setState(() => key = k);
+          },
+        )
+      else
+        Row(children: [
+          Expanded(child: SelectableText(key!, style: const TextStyle(fontSize: 22, fontFamily: 'monospace', letterSpacing: 2))),
+          IconButton(
+            tooltip: tr('Copy'),
+            icon: const Icon(Icons.copy),
+            onPressed: () => Clipboard.setData(ClipboardData(text: key!)),
+          ),
+          IconButton(tooltip: tr('Hide'), icon: const Icon(Icons.visibility_off), onPressed: () => setState(() => key = null)),
+        ]),
+    ]);
+  }
+}
