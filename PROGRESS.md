@@ -38,3 +38,11 @@ Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
 
 ## Bugs found by tests and fixed
 See docs/TEST_REPORT.md, "Bugs found by testing".
+
+## 2026-12-12: GitHub builds
+- Code is in the private repo sajji007/zahi-karigar.
+- `.github/workflows/build.yml` runs all tests and builds the Android APK (test key), the Zahi Karigar Pro
+  Windows setup and the License Generator Windows setup, then publishes them as the "Latest test build" release.
+- Build fixes found on GitHub: Android compileSdk 37 (needed by flutter_local_notifications), JDK 21 for
+  Android lint, Flutter installed with git on the Windows runner.
+- Not yet tested on a real phone or PC. ZK_LICENSE_PUBKEYS repo variable not set yet (trial only).

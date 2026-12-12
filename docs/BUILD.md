@@ -8,10 +8,18 @@ This repository holds three programs:
 | `license_generator/` | Zahi Tech License Generator (stays on Zahi Tech's own PC) | Windows (Linux builds for testing) |
 | `packages/zahi_license/` | Licence format, signing and checking, plus the `zkl` command line | Pure Dart |
 
-> **What was and was not built on the development machine.** Linux desktop builds of both apps were built
-> and started there. The Android SDK could not be downloaded there and Windows programs cannot be built on
-> Linux, so **no APK, AAB or Windows .exe was produced**. The commands below are complete but were not run;
-> treat the first run on your PC as the real test.
+> **Easiest way: GitHub builds them for you.** Every push to `main` runs `.github/workflows/build.yml` on
+> GitHub. It runs all tests, builds the Android APK (test key) and both Windows setups, and puts them on the
+> repository's **Releases** page as **Latest test build**. Nothing needs to be installed on your PC for this.
+> The steps below are only needed to build on your own PC, or for the Play Store release later.
+>
+> To make the app accept your licences: open License Generator > Signing key, copy the value after
+> `ZK_LICENSE_PUBKEYS=`, then in GitHub open Settings > Secrets and variables > Actions > Variables and add a
+> variable named `ZK_LICENSE_PUBKEYS` with that value. The next build uses it. Without it the app runs only in
+> its 30-day trial. The public key is not secret; never put the `.zkkey` file or its passphrase on GitHub.
+>
+> GitHub builds use a test (debug) Android key. For the Play Store, a release keystore is needed (section 2.2);
+> it must be added as encrypted GitHub secrets, never committed.
 
 ## 1. Tools to install
 
