@@ -29,6 +29,15 @@
 - Customer names and notes are stored as typed; there is no transliteration between English and Urdu.
 
 ## Not included
-- Online payments, SMS gateway, email sending from the app, cloud server, web version, iPhone/Mac builds.
+- Online payments, SMS gateway, email sending from the app, iPhone/Mac builds.
+
+## Online marketplace (phase 2, see MARKETPLACE.md)
+- Built and tested but **not live**: no Cloudflare account, database or DNS has been set up yet.
+- Customer side is a web app (PWA), not a Play Store app.
+- No OTP/SMS check of phone numbers; karigars are checked by the admin before approval.
+- Cash only; commission is recorded by hand in the admin panel.
+- No push notifications: the karigar sees new requests when they open Online orders (pull to refresh).
+- Pages were tested with an automated browser engine (jsdom), not yet on real phones.
+- The online session token is stored in the app's settings and is included in backups.
 - Code signing certificate for Windows (paid).
 - A separate customer-facing approval link for quotations (approval is recorded manually, offline, as specified).

@@ -1,0 +1,54 @@
+# Zahi Karigar online marketplace (phase 2)
+
+Status on 2026-12-12: **built and tested, not live.** Nothing has been put on the internet, no Cloudflare
+resources or DNS records exist, and nothing costs money yet.
+
+## What it does
+- **Customers** (web app, works on any phone browser, Urdu by default, can be added to the home screen):
+  search karigars by kaam (category) and area, see rating, reviews, jobs done and visit fee, send a request with
+  the problem, address, time and an optional offered rate, agree the rate (karigar sends a rate, customer accepts
+  or offers another), chat inside the request, see the karigar's phone only after the booking is confirmed,
+  cancel, rate and review after completion, and file a complaint.
+- **Karigars**: register on the website (name, phone, kaam, areas, visit fee, experience). The account stays
+  *pending* until the admin approves it. In the Zahi Karigar app an optional **Online orders** screen connects to
+  that account: see new/open/closed requests, send a rate or accept the customer's rate, decline, start, mark done,
+  chat, switch "available for new work" on or off, and **Add to my jobs**, which copies a confirmed booking into the
+  offline app as a customer (reused when the phone number matches) and a visit job.
+- **Admin panel** (`/admin`): approve, reject, suspend or verify karigars; block users; see all bookings with their
+  history; resolve complaints; hide reviews; edit kaam and area lists; set commission (0% at start) and other
+  settings; record commission paid in cash; audit log.
+- Starts with two areas: Khairpur Tamewali (city) and nearby villages. More areas are added in the admin panel.
+
+## Not included on purpose
+- No online payments. Customers pay the karigar in cash; commission (if switched on) is recorded by the admin.
+- No SMS/OTP codes (they cost money). The admin checks a karigar by phone or in person before approving.
+- The offline app works exactly as before when Online orders is not connected; it never goes online by itself.
+
+## Where the code is
+- `marketplace/server/` — Cloudflare Worker (`src/`), D1 database migrations (`migrations/`), web pages
+  (`public/`: customer app `/`, karigar portal `/karigar`, admin `/admin`), tests (`test/`), local server (`dev/`).
+- `app/lib/services/marketplace_service.dart`, `app/lib/ui/screens/market_screen.dart` — the app side.
+
+## Run it on a computer (no internet needed)
+```
+cd marketplace/server
+npm ci
+npm test            # 34 tests
+npm run dev         # http://localhost:8787  (admin setup key: local-setup-key-123456)
+```
+First admin: open http://localhost:8787/admin and use "First-time setup" with the setup key.
+
+## Going live (only after the owner says yes)
+Needs a Cloudflare account with the zahi.pk domain. Free plan limits are enough to start.
+1. `npx wrangler d1 create zahi-karigar-market` and put the id in `wrangler.toml`.
+2. `npx wrangler d1 migrations apply zahi-karigar-market --remote`
+3. `npx wrangler secret put ADMIN_SETUP_KEY` (long random text; used once to make the first admin).
+4. `npx wrangler deploy`, then add the custom domain `karigar.zahi.pk` to the Worker.
+5. Make the first admin at https://karigar.zahi.pk/admin, then remove or change the setup key.
+
+## Security notes
+- Passwords: PBKDF2-SHA256, 100,000 rounds. Sessions are random tokens stored hashed; 60 days (12 hours for admin).
+- 5 wrong passwords lock the login for 15 minutes. Other websites cannot call the API from a browser.
+- Phone numbers are hidden until a booking is confirmed. Reviews show the customer's first name only.
+- The app keeps its online session token in its settings table, so it is inside app backups. Anyone who restores
+  a backup could use the online account until the token expires or the owner presses Disconnect (which ends it).

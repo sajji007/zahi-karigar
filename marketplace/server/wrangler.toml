@@ -1,0 +1,29 @@
+# Zahi Karigar online marketplace: Cloudflare Worker + D1 database.
+# NOT deployed yet. Before deploying (only after the owner says yes):
+#   1. npx wrangler d1 create zahi-karigar-market   -> copy database_id below
+#   2. npx wrangler d1 migrations apply zahi-karigar-market --remote
+#   3. npx wrangler secret put ADMIN_SETUP_KEY       (a long random key, used once)
+#   4. npx wrangler deploy, then add the custom domain karigar.zahi.pk
+name = "zahi-karigar-market"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zahi-karigar-market"
+database_id = "REPLACE_AFTER_CREATING_D1"
+migrations_dir = "migrations"
+
+[vars]
+# Web pages from other sites may not call the API. Leave empty to allow only
+# this site itself and the Android/Windows app (which sends no Origin).
+ALLOWED_ORIGINS = ""
+
+# [[routes]]
+# pattern = "karigar.zahi.pk"
+# custom_domain = true

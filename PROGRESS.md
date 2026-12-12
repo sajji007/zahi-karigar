@@ -8,6 +8,7 @@ Working notes for whoever continues this build. Updated: 2026-12-12.
 - `packages/zahi_license/` — pure Dart licence signing/verification + `zkl` CLI.
 - `installer/` — Inno Setup scripts. `scripts/` — build and test scripts.
 - `docs/` — all written deliverables (index in docs/README.md).
+- `marketplace/server/` — phase 2 online marketplace: Cloudflare Worker + D1, customer web app, karigar portal, admin panel (docs/MARKETPLACE.md).
 
 ## Environment facts (development machine)
 - Flutter 3.50.3 / Dart 3.14.3. Linux desktop builds work (GTK installed); both apps built and run under Xvfb.
@@ -25,9 +26,15 @@ Working notes for whoever continues this build. Updated: 2026-12-12.
 | Licensing package | done, 16 tests |
 | License Generator app | done, 8 tests, Linux build driven end to end |
 | Installers / build scripts | written, unverified (need Windows / Android SDK) |
+| Phase 2 marketplace server + D1 schema + customer/karigar/admin web pages | done, 34 tests (API + jsdom UI), NOT deployed |
+| App: optional Online orders screen (connect, rates, actions, chat, Add to my jobs) | done, 8 service + 4 screen tests |
 | Docs (build, Drive, licensing, manuals EN/UR, technical, schema, tests, security, features, limitations) | done |
 
 Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
+
+## Phase 2 marketplace: next steps
+- Waiting for the owner's yes to go live: Cloudflare D1 + Worker + karigar.zahi.pk (steps in docs/MARKETPLACE.md).
+- Then: make the first admin, approve test karigars in Khairpur Tamewali, try on real phones.
 
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.

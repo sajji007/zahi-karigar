@@ -1,0 +1,16 @@
+{
+  "name": "zahi-karigar-marketplace",
+  "private": true,
+  "type": "module",
+  "description": "Zahi Karigar marketplace server (Cloudflare Worker + D1), customer app, karigar portal and admin panel.",
+  "scripts": {
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.js",
+    "dev": "node --disable-warning=ExperimentalWarning dev/server.mjs 8787"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

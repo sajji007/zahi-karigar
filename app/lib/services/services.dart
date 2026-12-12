@@ -14,6 +14,7 @@ import 'invoice_service.dart';
 import 'job_service.dart';
 import 'ledger_service.dart';
 import 'license_service.dart';
+import 'marketplace_service.dart';
 import 'message_service.dart';
 import 'payment_service.dart';
 import 'purchase_service.dart';
@@ -45,6 +46,7 @@ class Services {
   late final AccountsService accounts = AccountsService(ctx, ledger, payments);
   late final BookingService bookings = BookingService(ctx);
   late final MessageService messages = MessageService(ctx);
+  late final MarketplaceService marketplace = MarketplaceService(ctx, settings, customers, jobs);
   late final ReportService reports = ReportService(ctx, ledger);
   late final DashboardService dashboard = DashboardService(ctx, ledger, accounts, inventory, invoices);
   late final BackupService backup = BackupService(ctx, settings, factory, database.path);

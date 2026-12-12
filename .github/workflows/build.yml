@@ -39,6 +39,18 @@ jobs:
         working-directory: license_generator
         run: flutter pub get && flutter test
 
+  marketplace:
+    # Online marketplace server and web pages: tests only. Nothing is deployed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Marketplace tests
+        working-directory: marketplace/server
+        run: npm ci && npm test
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -120,7 +132,7 @@ jobs:
   # Puts the latest files on the repo's Releases page as "Latest test build",
   # so they can be downloaded straight to a phone or PC without unzipping.
   publish:
-    needs: [test, android, windows]
+    needs: [test, marketplace, android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

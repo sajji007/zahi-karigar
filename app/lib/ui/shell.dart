@@ -13,6 +13,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/inventory_screen.dart';
 import 'screens/invoices_screen.dart';
 import 'screens/jobs_screen.dart';
+import 'screens/market_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/quotations_screen.dart';
 import 'screens/reports_screen.dart';
@@ -36,6 +37,7 @@ final navItems = <NavItem>[
   NavItem('customers', 'Customers', Icons.people, Perm.customersView, () => const CustomersScreen()),
   NavItem('jobs', 'Jobs', Icons.build, Perm.jobsView, () => const JobsScreen()),
   NavItem('bookings', 'Bookings', Icons.calendar_month, Perm.jobsView, () => const BookingsScreen()),
+  NavItem('market', 'Online orders', Icons.storefront, Perm.jobsView, () => const MarketScreen()),
   NavItem('quotations', 'Quotations', Icons.request_quote, Perm.quotationsView, () => const QuotationsScreen()),
   NavItem('invoices', 'Invoices', Icons.receipt_long, Perm.invoicesView, () => const InvoicesScreen()),
   NavItem('accounts', 'Khata / Accounts', Icons.account_balance_wallet, Perm.financeView, () => const AccountsScreen()),
