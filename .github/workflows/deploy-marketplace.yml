@@ -1,0 +1,63 @@
+# Puts the Zahi Karigar online marketplace live on Cloudflare (karigar.zahi.pk).
+# Runs when marketplace/server changes on main, or by hand (Actions > Deploy
+# marketplace > Run workflow). It does nothing until the repository secret
+# CLOUDFLARE_API_TOKEN exists. See docs/MARKETPLACE.md, "Going live".
+name: Deploy marketplace
+
+on:
+  push:
+    branches: [main]
+    paths: ["marketplace/server/**", ".github/workflows/deploy-marketplace.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-marketplace
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marketplace/server
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_SETUP_KEY: ${{ secrets.ADMIN_SETUP_KEY }}
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Cloudflare token
+        id: token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set yet, so nothing was deployed."
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ready == 'yes'
+        with:
+          node-version: "22"
+      - name: Tests
+        if: steps.token.outputs.ready == 'yes'
+        run: npm ci && npm test
+      - name: Database tables
+        if: steps.token.outputs.ready == 'yes'
+        run: npx --yes wrangler@4 d1 migrations apply zahi-karigar-market --remote
+      - name: Deploy
+        if: steps.token.outputs.ready == 'yes'
+        run: npx --yes wrangler@4 deploy
+      - name: Admin setup key
+        if: steps.token.outputs.ready == 'yes' && env.ADMIN_SETUP_KEY != ''
+        run: printf '%s' "$ADMIN_SETUP_KEY" | npx --yes wrangler@4 secret put ADMIN_SETUP_KEY
+      - name: Check the site
+        if: steps.token.outputs.ready == 'yes'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS https://karigar.zahi.pk/api/health; then exit 0; fi
+            sleep 20
+          done
+          echo "::warning::karigar.zahi.pk did not answer yet. A new domain can take a few minutes."

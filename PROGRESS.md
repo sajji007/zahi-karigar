@@ -33,7 +33,8 @@ Working notes for whoever continues this build. Updated: 2026-12-12.
 Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
 
 ## Phase 2 marketplace: next steps
-- Waiting for the owner's yes to go live: Cloudflare D1 + Worker + karigar.zahi.pk (steps in docs/MARKETPLACE.md).
+- 2026-12-13: owner said yes. D1 zahi-karigar-market created (id in wrangler.toml); workflow Deploy marketplace ready;
+  waits for the owner to add CLOUDFLARE_API_TOKEN and ADMIN_SETUP_KEY secrets and run it (docs/MARKETPLACE.md).
 - Then: make the first admin, approve test karigars in Khairpur Tamewali, try on real phones.
 
 ## Next steps (need Zahi Tech / real devices)

@@ -1,7 +1,7 @@
 # Zahi Karigar online marketplace (phase 2)
 
-Status on 2026-12-12: **built and tested, not live.** Nothing has been put on the internet, no Cloudflare
-resources or DNS records exist, and nothing costs money yet.
+Status on 2026-12-13: built and tested; the owner said yes to going live. The database exists on Cloudflare; the site
+goes live when the owner adds the Cloudflare token to GitHub (see Going live). Nothing costs money.
 
 ## What it does
 - **Customers** (web app, works on any phone browser, Urdu by default, can be added to the home screen):
@@ -38,13 +38,21 @@ npm run dev         # http://localhost:8787  (admin setup key: local-setup-key-1
 ```
 First admin: open http://localhost:8787/admin and use "First-time setup" with the setup key.
 
-## Going live (only after the owner says yes)
-Needs a Cloudflare account with the zahi.pk domain. Free plan limits are enough to start.
-1. `npx wrangler d1 create zahi-karigar-market` and put the id in `wrangler.toml`.
-2. `npx wrangler d1 migrations apply zahi-karigar-market --remote`
-3. `npx wrangler secret put ADMIN_SETUP_KEY` (long random text; used once to make the first admin).
-4. `npx wrangler deploy`, then add the custom domain `karigar.zahi.pk` to the Worker.
-5. Make the first admin at https://karigar.zahi.pk/admin, then remove or change the setup key.
+## Going live
+Done on 2026-12-13: the D1 database `zahi-karigar-market` was created in the Cloudflare account (no tables yet) and
+`wrangler.toml` points at it with the custom domain `karigar.zahi.pk`. The workflow `Deploy marketplace` does the rest
+(tables, Worker, domain, admin setup key) as soon as the repository has a Cloudflare token. Free plan is enough.
+
+Owner's steps (one time):
+1. Cloudflare dashboard > My Profile > API Tokens > Create Token > template "Edit Cloudflare Workers".
+   Add the permissions Account > D1 > Edit and Zone > DNS > Edit. Account: your account. Zone: zahi.pk. Create it
+   and copy the token (it is shown once).
+2. GitHub > sajji007/zahi-karigar > Settings > Secrets and variables > Actions > New repository secret:
+   - `CLOUDFLARE_API_TOKEN` = the token from step 1.
+   - `ADMIN_SETUP_KEY` = any long text of your own (at least 16 characters). It is used once, to make the first admin.
+3. GitHub > Actions > Deploy marketplace > Run workflow. When it is green, open https://karigar.zahi.pk/admin,
+   choose "First-time setup", enter the setup key, your name, phone and an admin password.
+4. Afterwards you can delete the `ADMIN_SETUP_KEY` secret; first-time setup also stops working once an admin exists.
 
 ## Security notes
 - Passwords: PBKDF2-SHA256, 100,000 rounds. Sessions are random tokens stored hashed; 60 days (12 hours for admin).
