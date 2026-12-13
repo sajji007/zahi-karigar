@@ -1,6 +1,6 @@
 // Karigar portal: register, get approved, answer requests, agree rates.
 import { h, t, nm, money, stars, store, makeApi, applyLang, langToggle, router, busy, toast, field, input, textarea,
-  formData, bookingView, bookingRow, registerSW } from './common.js';
+  formData, bookingView, bookingRow, registerSW, setTitle, startAlerts, alertsCard, areaRequestCard } from './common.js';
 
 const api = makeApi('karigar');
 const root = document.getElementById('app');
@@ -108,11 +108,32 @@ async function dashboard(qs) {
       h('p', stars(p.rating), ' · ', t('{n} jobs', { n: p.jobs_done })),
       h('label.switch', avail, ' ', t('Taking new work')),
       p.commission_due_minor > 0 ? h('p.warn', t('Commission due to Zahi Karigar') + ': ' + money(p.commission_due_minor)) : null,
+      alertsCard('Turn on alerts for new requests'),
     ),
+    p.status === 'approved' ? shareCard(user) : null,
     h('div.tabs', [['new', t('New')], ['open', t('Open')], ['closed', t('Finished')]].map(([f, l]) => h('a' + (f === filter ? '.on' : ''), { href: '#/?f=' + f }, l))),
     r.bookings.length ? r.bookings.map((b) => bookingRow(b, '#/b/' + b.id, 'karigar')) : h('p.muted', t('No requests here.')),
     h('button', { onclick: render }, t('Refresh')),
   );
+}
+
+/** Link and QR code that bring customers straight to this karigar's profile. */
+function shareCard(user) {
+  const link = location.origin + '/k/' + user.id;
+  const name = user.profile.business_name || user.name;
+  const msg = name + ' · ' + t('Find me on Zahi Karigar and send me work') + ': ' + link;
+  const qr = '/k/' + encodeURIComponent(user.id) + '/qr.svg';
+  return h('div.card.share-card',
+    h('h2', t('Share my profile')),
+    h('p.muted', t('Send this link to customers on WhatsApp, or print the QR code for your shop.')),
+    h('p.link', h('a', { href: link, target: '_blank', rel: 'noopener' }, link)),
+    h('div.row',
+      h('button', { type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(link); toast(t('Link copied')); } catch { toast(link); }
+      } }, t('Copy link')),
+      h('a.button.primary', { href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, t('Share on WhatsApp')),
+      h('a.button', { href: qr + '?download=1', download: 'zahi-karigar-qr.svg' }, t('Download QR code'))),
+    h('img.qr', { src: qr, alt: t('QR code'), width: '200', height: '200' }));
 }
 
 async function bookingPage(qs, id) {
@@ -137,6 +158,7 @@ async function profilePage() {
   field(t('Your name'), input('name', { required: true, maxlength: '60', value: user.name })),
   ...profileFields(m, user.profile),
   h('button.primary', { type: 'submit' }, t('Save')));
+  const areaAsk = await areaRequestCard(api, 'Khairpur Tamewali');
   const pw = h('form.card', { onsubmit: async (e) => {
     e.preventDefault();
     const d = formData(e.target);
@@ -145,7 +167,7 @@ async function profilePage() {
   field(t('Current password'), input('old', { type: 'password', required: true })),
   field(t('New password'), input('new', { type: 'password', required: true, minlength: '8' })),
   h('button', { type: 'submit' }, t('Save')));
-  shell(h('a.back', { href: '#/' }, '‹ ' + t('Requests')), form, pw,
+  shell(h('a.back', { href: '#/' }, '‹ ' + t('Requests')), form, areaAsk, pw,
     h('button.danger', { onclick: async (e) => busy(e.currentTarget, async () => {
       await api('POST', '/auth/logout', {}).catch(() => {});
       store.setToken('karigar', null);
@@ -162,7 +184,7 @@ const run = router([
 
 async function render() {
   applyLang();
-  document.title = t('Zahi Karigar for karigars');
+  setTitle(t('Zahi Karigar for karigars'));
   shell(h('p.muted.center', t('Loading...')));
   try { await run(); } catch (e) {
     if (e.status === 401) { location.hash = '#/login'; return; }
@@ -172,3 +194,9 @@ async function render() {
 window.onhashchange = render;
 render();
 registerSW();
+// New requests and messages: redraw the list, or tell the karigar on other pages.
+startAlerts('karigar', api, (it) => '/karigar#/b/' + it.booking_id, () => {
+  const hash = location.hash || '#/';
+  if (hash === '#/' || hash.startsWith('#/?')) render();
+  else toast(t('New update on your requests'));
+});

@@ -8,7 +8,7 @@ let META = null;
 
 const TABS = [
   ['overview', 'Overview'], ['karigars', 'Karigars'], ['bookings', 'Bookings'], ['complaints', 'Complaints'],
-  ['customers', 'Customers'], ['dues', 'Commission'], ['lists', 'Services and areas'], ['settings', 'Settings'], ['log', 'Activity log'],
+  ['customers', 'Customers'], ['dues', 'Commission'], ['lists', 'Services and areas'], ['area-requests', 'Area requests'], ['settings', 'Settings'], ['log', 'Activity log'],
 ];
 
 function shell(active, ...content) {
@@ -66,6 +66,7 @@ async function overview() {
     stat('Open bookings', s.bookings_open, '#/bookings'),
     stat('Completed bookings', s.bookings_completed, '#/bookings?status=completed'),
     stat('Open complaints', s.complaints_open, '#/complaints'),
+    stat('Areas asked for', s.area_requests_open, '#/area-requests'),
     stat('Commission due', money(s.commission_due_minor), '#/dues'),
   ));
 }
@@ -215,6 +216,43 @@ async function lists() {
     h('table', h('thead', h('tr', [t('English'), t('Urdu'), t('Order'), t('On'), ''].map((x) => h('th', x)))), h('tbody', cats.map((c) => row('categories', c)))));
 }
 
+async function areaRequests(qs) {
+  const status = qs.get('status') || 'open';
+  const r = await api('GET', '/admin/area-requests?status=' + status);
+  const areas = (await api('GET', '/admin/areas')).areas;
+  const STATES = [['open', 'Waiting'], ['added', 'Added'], ['dismissed', 'Not added']];
+  const done = async () => { META = null; toast(t('Saved')); render(); };
+  shell('area-requests',
+    h('p.muted', t('Karigars and customers ask here for mohallas and villages that are not in the list. Check the name, then add it. A karigar who asked is put in the new area.')),
+    h('div.row', STATES.map(([v, l]) => h('a.button' + (v === status ? '.primary' : ''), { href: '#/area-requests?status=' + v }, t(l)))),
+    r.area_requests.length ? r.area_requests.map((q) => {
+      const en = input('name_en', { value: q.name, placeholder: t('Name in English') });
+      const ur = input('name_ur', { placeholder: t('Name in Urdu') });
+      const city = input('city', { value: q.city, placeholder: t('City') });
+      const existing = select('area', [['', t('Choose an area that exists')], ...areas.map((a) => [a.id, a.city + ' · ' + a.name_en])], '');
+      const note = input('note', { placeholder: t('Note for the person (optional)') });
+      return h('div.card',
+        h('div.between', h('b', q.name + ' · ' + q.city), h('small', when(q.created_at))),
+        h('p', q.user_name, ' (' + t(q.user_role === 'customer' ? 'Customer' : 'Karigar') + ', ' + localPhone(q.user_phone) + ')'),
+        q.note ? h('p', q.note) : null,
+        q.status === 'open' ? [
+          h('div.row', city, en, ur, h('button.primary', { onclick: async (e) => busy(e.currentTarget, async () => {
+            await api('POST', `/admin/area-requests/${q.id}`, { action: 'add', city: city.value, name_en: en.value, name_ur: ur.value, note: note.value });
+            await done();
+          }) }, t('Add as new area'))),
+          h('div.row', existing, h('button', { onclick: async (e) => busy(e.currentTarget, async () => {
+            if (!existing.value) throw new Error(t('Choose an area that exists'));
+            await api('POST', `/admin/area-requests/${q.id}`, { action: 'link', area_id: existing.value, note: note.value });
+            await done();
+          }) }, t('Same as this area'))),
+          h('div.row', note, h('button.danger', { onclick: async (e) => busy(e.currentTarget, async () => {
+            await api('POST', `/admin/area-requests/${q.id}`, { action: 'dismiss', note: note.value });
+            await done();
+          }) }, t('Do not add'))),
+        ] : h('p.muted', t(q.status === 'added' ? 'Added' : 'Not added') + (q.area_en ? ': ' + q.area_en : '') + (q.admin_note ? ' · ' + q.admin_note : '')));
+    }) : h('p.muted', t('No area requests.')));
+}
+
 async function settings() {
   const s = (await api('GET', '/admin/settings')).settings;
   const form = h('form.card', { onsubmit: async (e) => {
@@ -256,6 +294,7 @@ const run = router([
   [/^#\/customers$/, customers],
   [/^#\/dues$/, dues],
   [/^#\/lists$/, lists],
+  [/^#\/area-requests$/, areaRequests],
   [/^#\/settings$/, settings],
   [/^#\/log$/, log],
 ], overview);

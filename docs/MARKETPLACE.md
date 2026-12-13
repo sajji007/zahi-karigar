@@ -18,8 +18,24 @@ goes live when the owner adds the Cloudflare token to GitHub (see Going live). N
   history; resolve complaints; hide reviews; edit kaam and area lists; set commission (0% at start) and other
   settings; record commission paid in cash; audit log.
 - Starts with two areas: Khairpur Tamewali (city) and nearby villages. More areas are added in the admin panel.
+- **Alerts for new requests** (no SMS, no paid service): the web pages and the app ask the server
+  (`GET /api/me/updates?since=…`) what the other side did since the last look: a new request, a rate accepted or
+  offered, a cancellation, a message. The karigar portal and customer app check every minute while the page is open
+  and can show a browser notification once the user presses "Turn on alerts"; the page title shows how many requests
+  wait for an answer. The Zahi Karigar app checks every 2 minutes while it is open or still running in the background
+  (Android and Windows) and shows a phone/desktop notification; it can be turned off on the Online orders screen.
+- **Share link and QR code**: every approved karigar has `https://karigar.zahi.pk/k/<id>`, a small page that shows
+  well in WhatsApp (name, kaam, areas, rating; never the phone number) and opens the profile to send work. The
+  portal and the app have "Share on WhatsApp", "Copy link" and a QR code (`/k/<id>/qr.svg`, can be downloaded and
+  printed for the shop; the app draws it on screen for a customer to scan).
+- **New areas**: a karigar (portal or app) or a logged-in customer can ask for a mohalla or village that is not in
+  the list (at most 3 open asks each). The admin sees them under **Area requests** and either adds a new area, links
+  an area that already exists under another spelling, or does not add it with a note. A karigar who asked is put in
+  the area automatically.
 
 ## Not included on purpose
+- No push service (Firebase) yet: alerts come only while a page or the app is open or running. When Android closes
+  the app, alerts stop until it is opened again. Firebase push needs a Firebase project of Zahi Tech's own.
 - No online payments. Customers pay the karigar in cash; commission (if switched on) is recorded by the admin.
 - No SMS/OTP codes (they cost money). The admin checks a karigar by phone or in person before approving.
 - The offline app works exactly as before when Online orders is not connected; it never goes online by itself.
@@ -27,13 +43,14 @@ goes live when the owner adds the Cloudflare token to GitHub (see Going live). N
 ## Where the code is
 - `marketplace/server/` — Cloudflare Worker (`src/`), D1 database migrations (`migrations/`), web pages
   (`public/`: customer app `/`, karigar portal `/karigar`, admin `/admin`), tests (`test/`), local server (`dev/`).
-- `app/lib/services/marketplace_service.dart`, `app/lib/ui/screens/market_screen.dart` — the app side.
+- `app/lib/services/marketplace_service.dart`, `app/lib/ui/screens/market_screen.dart`, `market_extras.dart`
+  (share, QR, area requests) and `app/lib/ui/market_alerts.dart` — the app side.
 
 ## Run it on a computer (no internet needed)
 ```
 cd marketplace/server
 npm ci
-npm test            # 34 tests
+npm test            # 42 tests
 npm run dev         # http://localhost:8787  (admin setup key: local-setup-key-123456)
 ```
 First admin: open http://localhost:8787/admin and use "First-time setup" with the setup key.
@@ -53,6 +70,7 @@ Owner's steps (one time):
 3. GitHub > Actions > Deploy marketplace > Run workflow. When it is green, open https://karigar.zahi.pk/admin,
    choose "First-time setup", enter the setup key, your name, phone and an admin password.
 4. Afterwards you can delete the `ADMIN_SETUP_KEY` secret; first-time setup also stops working once an admin exists.
+5. Later updates go live only when you run Deploy marketplace again; pushing code never deploys by itself.
 
 ## Security notes
 - Passwords: PBKDF2-SHA256, 100,000 rounds. Sessions are random tokens stored hashed; 60 days (12 hours for admin).

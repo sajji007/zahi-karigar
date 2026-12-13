@@ -152,3 +152,57 @@ test('customer sees a clear message when nobody is found', async () => {
   const w = await open('index', '#/list?cat=cat-welder');
   await waitFor(w, 'No karigar found yet for this service and area.');
 });
+
+test('approved karigar shares a link and QR code, and asks for a new area; admin adds it', async () => {
+  const adminTok = (await api('POST', '/auth/login', { role: 'admin', phone: '03000000001', password: 'admin-pass-123' })).token;
+  const k = await api('POST', '/auth/register', { role: 'karigar', name: 'Zafar', phone: '03055555555', password: 'karigar-pass-5', business_name: 'Zafar AC Service',
+    category_ids: ['cat-ac-technician'], area_ids: ['area-kpt-city'] });
+  let w = await open('karigar', '#/', { tokens: { karigar: k.token } });
+  await waitFor(w, 'Your profile is waiting for approval');
+  assert.ok(!w.document.body.textContent.includes('Share my profile'), 'no share link before approval');
+  assert.ok(w.document.body.textContent.includes('This browser cannot show alerts'));
+
+  await api('POST', `/admin/karigars/${k.user.id}`, { action: 'approve' }, adminTok);
+  w = await open('karigar', '#/', { tokens: { karigar: k.token } });
+  await waitFor(w, 'Share my profile');
+  const link = BASE + '/k/' + k.user.id;
+  assert.ok(w.document.body.textContent.includes(link));
+  const wa = byText(w, 'a', 'Share on WhatsApp').getAttribute('href');
+  assert.ok(wa.startsWith('https://wa.me/?text='));
+  assert.ok(decodeURIComponent(wa).includes(link) && decodeURIComponent(wa).includes('Zafar AC Service'));
+  assert.equal(w.document.querySelector('img.qr').getAttribute('src'), '/k/' + k.user.id + '/qr.svg');
+  const page = await worker.fetch(new Request(link), env);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Zafar AC Service/);
+
+  await go(w, '#/profile');
+  await waitFor(w, 'My area is not in the list');
+  const f = [...w.document.querySelectorAll('form')].find((x) => x.querySelector('[name=city]'));
+  fill(f, { name: 'Basti Malik', note: 'Near the canal' });
+  await submit(f);
+  await waitFor(w, 'Areas I asked for');
+  await waitFor(w, 'Basti Malik');
+
+  w = await open('admin', '#/area-requests', { tokens: { admin: adminTok } });
+  await waitFor(w, 'Basti Malik · Khairpur Tamewali');
+  byText(w, 'button', 'Add as new area').click();
+  await waitFor(w, 'No area requests.');
+  const me = await api('GET', '/me', undefined, k.token);
+  const meta = await api('GET', '/meta');
+  const added = meta.areas.find((a) => a.name_en === 'Basti Malik');
+  assert.ok(added && me.user.profile.area_ids.includes(added.id));
+});
+
+test('customer can ask for an area from the home page', async () => {
+  const c = await api('POST', '/auth/register', { role: 'customer', name: 'Rafiq', phone: '03066666666', password: 'customer-pass-6' });
+  const w = await open('index', '#/', { tokens: { customer: c.token } });
+  await waitFor(w, 'My area is not in the list');
+  await go(w, '#/area');
+  await waitFor(w, 'Tell us the name of your mohalla or village.');
+  const f = w.document.querySelector('main form');
+  fill(f, { name: 'Chak 12' });
+  await submit(f);
+  await waitFor(w, 'Chak 12');
+  await go(w, '#/my');
+  await waitFor(w, 'This browser cannot show alerts');
+});

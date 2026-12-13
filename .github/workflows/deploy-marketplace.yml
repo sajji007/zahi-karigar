@@ -1,13 +1,10 @@
 # Puts the Zahi Karigar online marketplace live on Cloudflare (karigar.zahi.pk).
-# Runs when marketplace/server changes on main, or by hand (Actions > Deploy
-# marketplace > Run workflow). It does nothing until the repository secret
-# CLOUDFLARE_API_TOKEN exists. See docs/MARKETPLACE.md, "Going live".
+# Runs only by hand (Actions > Deploy marketplace > Run workflow), so nothing
+# goes live by itself when code changes. It does nothing until the repository
+# secret CLOUDFLARE_API_TOKEN exists. See docs/MARKETPLACE.md, "Going live".
 name: Deploy marketplace
 
 on:
-  push:
-    branches: [main]
-    paths: ["marketplace/server/**", ".github/workflows/deploy-marketplace.yml"]
   workflow_dispatch:
 
 concurrency:

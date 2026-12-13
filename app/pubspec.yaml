@@ -62,6 +62,7 @@ dependencies:
   zahi_license:
     path: ../packages/zahi_license
   sqflite_common: ^2.5.18
+  qr: ^3.0.2
 
 dev_dependencies:
   flutter_test:

@@ -3,6 +3,7 @@ import { HttpError, bad, json, notFound, readJson, str, text, int, rupeesToMinor
 import { requireUser, hashPassword, checkPasswordRules, safeEqual } from './auth.js';
 import { loadBooking, expireOld } from './bookings.js';
 import { karigarDue } from './accounts.js';
+import { adminListAreaRequests, adminAreaRequestAction } from './areas.js';
 
 /** Creates the first admin. Needs the ADMIN_SETUP_KEY secret and works only while no admin exists. */
 export async function bootstrap(env, request) {
@@ -48,6 +49,8 @@ export async function handleAdmin(env, request, url, user, parts) {
   if (section === 'reviews' && m === 'POST' && id) return reviewAction(env, request, user, id);
   if ((section === 'categories' || section === 'areas') && m === 'GET') return listRef(env, section);
   if ((section === 'categories' || section === 'areas') && m === 'POST') return saveRef(env, request, user, section, id);
+  if (section === 'area-requests' && m === 'GET') return adminListAreaRequests(env, url);
+  if (section === 'area-requests' && m === 'POST' && id) return adminAreaRequestAction(env, request, user, id);
   if (section === 'settings' && m === 'GET') return getSettings(env);
   if (section === 'settings' && m === 'PUT') return putSettings(env, request, user);
   if (section === 'dues' && m === 'GET') return dues(env);
@@ -66,6 +69,7 @@ async function stats(env) {
     bookings_open: await one("SELECT count(*) AS n FROM bookings WHERE status IN ('requested','quoted','confirmed','in_progress')"),
     bookings_completed: await one("SELECT count(*) AS n FROM bookings WHERE status = 'completed'"),
     complaints_open: await one("SELECT count(*) AS n FROM complaints WHERE status = 'open'"),
+    area_requests_open: await one("SELECT count(*) AS n FROM area_requests WHERE status = 'open'"),
     commission_due_minor: (await one("SELECT coalesce(sum(commission_minor), 0) AS n FROM bookings WHERE status = 'completed'"))
       - (await one('SELECT coalesce(sum(amount_minor), 0) AS n FROM commission_payments')),
   });

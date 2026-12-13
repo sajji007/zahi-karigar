@@ -1,6 +1,6 @@
 // Customer app: find a karigar by service and area, agree a rate, book.
 import { h, t, nm, money, stars, store, makeApi, applyLang, langToggle, router, busy, toast, field, input, textarea, select,
-  formData, bookingView, bookingRow, registerSW } from './common.js';
+  formData, bookingView, bookingRow, registerSW, setTitle, startAlerts, alertsCard, areaRequestCard } from './common.js';
 
 const api = makeApi('customer');
 const root = document.getElementById('app');
@@ -48,7 +48,7 @@ async function home() {
   };
   shell(
     h('section.hero', h('h1', t('Find a trusted karigar near you')), h('p', t('Electrician, plumber, AC, solar and more. Agree the rate first, then book.'))),
-    h('div.card', field(t('Your area'), area), h('form.row', { onsubmit: (e) => { e.preventDefault(); go(''); } }, q, h('button.primary', t('Search')))),
+    h('div.card', field(t('Your area'), area, h('a', { href: '#/area' }, t('My area is not in the list'))), h('form.row', { onsubmit: (e) => { e.preventDefault(); go(''); } }, q, h('button.primary', t('Search')))),
     h('h2', t('Choose a service')),
     h('div.grid', m.categories.map((c) => h('button.tile', { onclick: () => go(c.id) }, nm(c)))),
   );
@@ -171,6 +171,7 @@ async function my(qs) {
   const r = await api('GET', '/bookings?filter=' + filter);
   shell(
     h('h1', t('My requests')),
+    alertsCard('Turn on alerts when a karigar answers'),
     h('div.tabs', [['open', t('Open')], ['closed', t('Finished')]].map(([f, l]) => h('a' + (f === filter ? '.on' : ''), { href: '#/my?f=' + f }, l))),
     r.bookings.length ? r.bookings.map((b) => bookingRow(b, '#/b/' + b.id, 'customer')) : h('p.muted', t('Nothing here yet.')),
     h('a.button', { href: '#/' }, t('Find a karigar')),
@@ -181,6 +182,11 @@ async function bookingPage(qs, id) {
   if (!loggedIn()) { location.hash = '#/login?next=' + encodeURIComponent('#/b/' + id); return; }
   const { booking } = await api('GET', '/bookings/' + id);
   shell(h('a.back', { href: '#/my' }, '‹ ' + t('My requests')), bookingView(booking, 'customer', api, render));
+}
+
+async function areaAsk() {
+  if (!loggedIn()) { location.hash = '#/login?next=' + encodeURIComponent('#/area'); return; }
+  shell(h('a.back', { href: '#/' }, '‹ ' + t('Home')), await areaRequestCard(api, 'Khairpur Tamewali'));
 }
 
 async function account() {
@@ -218,11 +224,12 @@ const run = router([
   [/^#\/my$/, my],
   [/^#\/b\/([\w-]+)$/, bookingPage],
   [/^#\/account$/, account],
+  [/^#\/area$/, areaAsk],
 ], home);
 
 async function render() {
   applyLang();
-  document.title = t('Zahi Karigar');
+  setTitle(t('Zahi Karigar'));
   loading();
   try { await run(); } catch (e) {
     if (e.status === 401) { location.hash = '#/login'; return; }
@@ -232,3 +239,8 @@ async function render() {
 window.onhashchange = render;
 render();
 registerSW();
+// A karigar answered or wrote: redraw My requests, or tell the customer on other pages.
+startAlerts('customer', api, (it) => '/#/b/' + it.booking_id, () => {
+  if ((location.hash || '').startsWith('#/my')) render();
+  else if (loggedIn()) toast(t('New update on your requests'));
+});

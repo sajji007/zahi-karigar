@@ -236,3 +236,112 @@ export function bookingRow(b, href, role) {
 export function registerSW() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
+
+// ---- Alerts: the page asks the server every minute what changed, while it is open. ----
+let WAITING = 0;
+let BASE_TITLE = '';
+/** Sets the page title, with the number of requests that wait for an answer in front. */
+export function setTitle(text) {
+  BASE_TITLE = text;
+  document.title = (WAITING ? '(' + WAITING + ') ' : '') + text;
+}
+
+export const ALERT_MS = 60_000;
+
+/** What one change means, in words: "New request ZK-1001", "New message on ZK-1001". */
+export function alertText(item) {
+  if (item.kind === 'message') return t('New message on {no}', { no: item.booking_no });
+  if (item.action === 'request') return t('New request {no}', { no: item.booking_no });
+  return item.booking_no + ': ' + t(STATUS[item.to_status] || item.to_status || '');
+}
+
+export const alertsSupported = () => typeof Notification !== 'undefined';
+export const alertsOn = () => alertsSupported() && Notification.permission === 'granted' && localStorage.getItem('zk_alerts') !== 'off';
+
+async function notify(items, link) {
+  if (!alertsOn() || !items.length) return;
+  const title = items.length === 1 ? alertText(items[0]) : t('{n} updates on your requests', { n: items.length });
+  const body = items.length === 1 ? t('Zahi Karigar') : items.slice(0, 3).map(alertText).join('\n');
+  const opts = { body, icon: '/icon.svg', tag: 'zk-updates', data: { url: link(items[0]) } };
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg && reg.showNotification) await reg.showNotification(title, opts);
+    else new Notification(title, opts);
+  } catch { /* alerts are a convenience */ }
+}
+
+/**
+ * Starts asking for updates. scope: 'customer' | 'karigar'. link(item) gives the page to open.
+ * onChange(items) runs when something changed, so the open page can redraw.
+ * Returns a function that checks at once.
+ */
+export function startAlerts(scope, api, link, onChange) {
+  const key = 'zk_since_' + scope;
+  let running = false;
+  const check = async () => {
+    if (running || !store.token(scope)) return;
+    running = true;
+    try {
+      const since = localStorage.getItem(key);
+      const r = await api('GET', '/me/updates' + (since ? '?since=' + encodeURIComponent(since) : ''));
+      localStorage.setItem(key, r.now);
+      WAITING = r.waiting || 0;
+      setTitle(BASE_TITLE || document.title);
+      if (r.items && r.items.length) {
+        await notify(r.items, link);
+        if (onChange) onChange(r.items);
+      }
+    } catch { /* offline or logged out: try again next time */ }
+    finally { running = false; }
+  };
+  const timer = setInterval(check, ALERT_MS);
+  if (timer && timer.unref) timer.unref(); // in tests (Node), do not keep the process running
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  check();
+  return check;
+}
+
+/** A small card to turn phone or computer alerts on or off. */
+export function alertsCard(label = 'Turn on alerts') {
+  if (!alertsSupported()) return h('p.muted', t('This browser cannot show alerts. Keep this page open and press Refresh.'));
+  const p = Notification.permission;
+  if (p === 'denied') return h('p.muted', t('Alerts are blocked for this site in your browser settings.'));
+  if (alertsOn()) {
+    return h('div.row', h('span', '🔔 ' + t('Alerts are on while this page is open')),
+      h('button.link', { type: 'button', onclick: (e) => { localStorage.setItem('zk_alerts', 'off'); e.currentTarget.closest('div.row').replaceWith(alertsCard(label)); } }, t('Turn off')));
+  }
+  return h('button', { type: 'button', onclick: async (e) => {
+    const btn = e.currentTarget;
+    localStorage.removeItem('zk_alerts');
+    const res = await Notification.requestPermission();
+    if (res === 'granted') toast(t('Alerts turned on'));
+    btn.replaceWith(alertsCard(label));
+  } }, '🔔 ' + t(label));
+}
+
+// ---- Areas that are not in the list yet ----
+const AREA_STATUS = { open: 'Waiting', added: 'Added', dismissed: 'Not added' };
+
+/** Form to ask the Zahi Karigar team to add an area, and the list of my earlier asks. */
+export async function areaRequestCard(api, city) {
+  const { area_requests: mine } = await api('GET', '/me/area-requests');
+  const list = h('div', mine.map((q) => h('div.ev', h('b', q.name), ' · ', q.city, ' · ', t(AREA_STATUS[q.status] || q.status),
+    q.admin_note ? ' · ' + q.admin_note : '')));
+  const form = h('form', { onsubmit: async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    await busy(e.submitter, async () => {
+      await api('POST', '/me/area-requests', { city: d.city, name: d.name, note: d.note });
+      toast(t('Sent. The Zahi Karigar team will add the area and tell you.'));
+      e.target.closest('div.card').replaceWith(await areaRequestCard(api, city));
+    });
+  } },
+  h('h2', t('My area is not in the list')),
+  h('p.muted', t('Tell us the name of your mohalla or village. The team checks it and adds it.')),
+  field(t('City'), input('city', { required: true, minlength: '2', maxlength: '60', value: city || '' })),
+  field(t('Area, mohalla or village'), input('name', { required: true, minlength: '2', maxlength: '60' })),
+  field(t('Note (optional)'), input('note', { maxlength: '300' })),
+  h('button', { type: 'submit' }, t('Ask to add this area')),
+  mine.length ? h('h3', t('Areas I asked for')) : null, list);
+  return h('div.card', form);
+}

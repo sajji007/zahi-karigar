@@ -74,8 +74,31 @@ void main() {
         expect(t.takeException(), isNull);
         expect(find.text(tr('Available for new work')), findsOneWidget);
         expect(find.textContaining('ZK-1001'), findsOneWidget);
+        expect(find.text(tr('Alerts for new requests')), findsOneWidget);
+        expect(find.text('${tr('New')} (1)'), findsNothing, reason: 'no alert check has run on Linux');
+
+        // Share: the QR code of the profile link.
+        await t.tap(find.text(tr('QR code')));
+        await settle(t);
+        expect(t.takeException(), isNull);
+        expect(find.text(tr('My profile QR code')), findsOneWidget);
+        expect(find.text('https://karigar.test/k/u-k'), findsOneWidget);
+        await t.tap(find.text(tr('Close')));
+        await settle(t);
+
+        // Ask for an area that is not in the list.
+        await t.tap(find.text(tr('Ask for a new area')));
+        await settle(t);
+        expect(t.takeException(), isNull);
+        await t.enterText(find.widgetWithText(TextFormField, tr('Area, mohalla or village')), 'Basti Nau');
+        await t.tap(find.text(tr('Ask to add this area')));
+        await settle(t);
+        expect(t.takeException(), isNull);
+        expect(fake.areaRequests.single['name'], 'Basti Nau');
+        expect(find.text('Basti Nau · Khairpur Tamewali'), findsOneWidget);
 
         // Booking page: accept the customer's rate, then add it to my jobs.
+        await t.pumpWidget(const SizedBox());
         await t.pumpWidget(wrap(const MarketBookingPage(id: 'b1'), lang));
         await settle(t);
         expect(t.takeException(), isNull);

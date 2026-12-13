@@ -17,5 +17,5 @@ export function uiStrings(root) {
     const s = readFileSync(join(root, 'src', f), 'utf8');
     for (const m of s.matchAll(/(?:bad|HttpError|forbidden)\([^)]*?'((?:\\.|[^'\\])*)'\s*\)/g)) out.add(m[1]);
   }
-  return [...out].filter((x) => /[A-Za-z]/.test(x) && !/^[a-z_]+$/.test(x));
+  return [...out].filter((x) => /[A-Za-z]/.test(x) && !/^[a-z_-]+$/.test(x));
 }

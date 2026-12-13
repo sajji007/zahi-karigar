@@ -32,6 +32,25 @@ class Reminders {
     _ready = true;
   }
 
+  /// Shows a notification now (online order alerts).
+  static Future<void> showNow(int id, String title, String body) async {
+    if (!supported) return;
+    try {
+      await init();
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails('market', 'Online orders', importance: Importance.high, priority: Priority.high),
+          windows: WindowsNotificationDetails(),
+        ),
+      );
+    } catch (_) {
+      // A missed alert must never stop the app.
+    }
+  }
+
   static int _id(String bookingId) => bookingId.hashCode & 0x7fffffff;
 
   /// Cancels all reminders and schedules the scheduled bookings of the next 7 days.

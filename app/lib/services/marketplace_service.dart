@@ -12,6 +12,13 @@ import 'job_service.dart';
 import 'settings_service.dart';
 
 /// Error from the Zahi Karigar online server, or from the network.
+/// What changed online since the last check.
+class MarketUpdates {
+  final int waiting;
+  final List<Map<String, dynamic>> items;
+  const MarketUpdates(this.waiting, this.items);
+}
+
 class MarketplaceException extends BusinessException {
   final String code;
   MarketplaceException(this.code, String message) : super(message);
@@ -33,6 +40,7 @@ class MarketplaceService extends Service {
 
   static const defaultUrl = 'https://karigar.zahi.pk';
   static const _kUrl = 'market_url', _kToken = 'market_token', _kName = 'market_name', _kPhone = 'market_phone';
+  static const _kUser = 'market_user_id', _kSince = 'market_since', _kAlerts = 'market_alerts';
   static const _timeout = Duration(seconds: 20);
 
   /// Friendly English text (translated in the app) for the server's error codes.
@@ -47,6 +55,8 @@ class MarketplaceService extends Service {
     'missing_note': 'Please give a reason',
     'bad_amount': 'Rate must be more than zero',
     'no_offer': 'The customer did not offer a rate. Send your rate instead.',
+    'too_many_area_requests': 'You already asked for 3 areas. Please wait until the team adds them.',
+    'already_requested_area': 'You already asked for this area',
   };
 
   Future<String> serverUrl() async => (await settings.get(_kUrl)) ?? defaultUrl;
@@ -123,6 +133,8 @@ class MarketplaceService extends Service {
     await settings.putSystem(_kToken, r['token'] as String?);
     await settings.putSystem(_kName, user['name']?.toString());
     await settings.putSystem(_kPhone, user['phone']?.toString());
+    await settings.putSystem(_kUser, user['id']?.toString());
+    await settings.putSystem(_kSince, null);
     await audit(db, 'market.connect', 'settings', null, {'url': base});
     return user;
   }
@@ -141,7 +153,54 @@ class MarketplaceService extends Service {
   Future<Map<String, dynamic>> me() async {
     require(Perm.jobsView);
     final r = await _call('GET', '/me');
-    return (r['user'] as Map).cast<String, dynamic>();
+    final user = (r['user'] as Map).cast<String, dynamic>();
+    if (user['id'] != null) await settings.putSystem(_kUser, user['id'].toString());
+    return user;
+  }
+
+  // ---- Alerts ----
+
+  /// Alerts for new requests are on unless the user turned them off.
+  Future<bool> alertsEnabled() async => (await settings.get(_kAlerts)) != '0';
+  Future<void> setAlertsEnabled(bool on) => settings.putSystem(_kAlerts, on ? '1' : '0');
+
+  /// Asks the server what customers did since the last check: new requests,
+  /// accepted rates, cancellations and messages. The first check after
+  /// connecting only sets the starting point and reports nothing.
+  Future<MarketUpdates> checkUpdates() async {
+    require(Perm.jobsView);
+    if (!await isConnected()) return const MarketUpdates(0, []);
+    final since = await settings.get(_kSince);
+    final r = await _call('GET', '/me/updates${since == null ? '' : '?since=${Uri.encodeQueryComponent(since)}'}');
+    if (r['now'] is String) await settings.putSystem(_kSince, r['now'] as String);
+    return MarketUpdates((r['waiting'] as num?)?.toInt() ?? 0,
+        [for (final i in (r['items'] as List? ?? const [])) (i as Map).cast<String, dynamic>()]);
+  }
+
+  // ---- Share link and areas ----
+
+  /// The public link to this karigar's profile, for WhatsApp or a QR code.
+  Future<String> shareLink() async {
+    var id = await settings.get(_kUser);
+    if (id == null || id.isEmpty) id = (await me())['id']?.toString();
+    if (id == null || id.isEmpty) throw BusinessException('Could not find your online account');
+    return '${await serverUrl()}/k/${Uri.encodeComponent(id)}';
+  }
+
+  Future<List<Map<String, dynamic>>> areaRequests() async {
+    require(Perm.jobsView);
+    final r = await _call('GET', '/me/area-requests');
+    return [for (final x in (r['area_requests'] as List? ?? const [])) (x as Map).cast<String, dynamic>()];
+  }
+
+  /// Asks the Zahi Karigar team to add an area (mohalla or village).
+  Future<void> requestArea({required String city, required String name, String? note}) async {
+    requireWritable(Perm.jobsEdit);
+    if (city.trim().length < 2 || name.trim().length < 2) throw ValidationException('Required');
+    await _call('POST', '/me/area-requests', body: {
+      'city': city.trim(), 'name': name.trim(),
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
   }
 
   Future<void> setAvailable(bool available) async {

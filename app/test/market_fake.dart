@@ -9,6 +9,10 @@ class FakeMarket {
   final calls = <http.Request>[];
   String token = 'tok_abcdefghijklmnopqrstuvwxyz012345';
   bool down = false;
+  /// Changes the next /me/updates answer reports (after the first look).
+  List<Map<String, dynamic>> pending = [];
+  int waiting = 1;
+  final areaRequests = <Map<String, dynamic>>[];
   Map<String, dynamic> booking = {
     'id': 'b1', 'booking_no': 'ZK-1001', 'status': 'requested',
     'category': {'id': 'cat-electrician', 'name_en': 'Electrician', 'name_ur': 'الیکٹریشن'},
@@ -40,6 +44,18 @@ class FakeMarket {
     if (req.headers['authorization'] != 'Bearer $token') return _j({'error': 'unauthorized'}, 401);
     if (path == '/api/auth/logout') return _j({'ok': true});
     if (path == '/api/me') return _j({'user': me});
+    if (path == '/api/me/updates') {
+      final since = req.url.queryParameters['since'];
+      final items = since == null ? <Map<String, dynamic>>[] : [...pending];
+      if (since != null) pending = [];
+      return _j({'now': '2026-12-13T10:0${calls.length % 10}:00.000Z', 'waiting': waiting, 'items': items});
+    }
+    if (path == '/api/me/area-requests' && req.method == 'GET') return _j({'area_requests': areaRequests});
+    if (path == '/api/me/area-requests' && req.method == 'POST') {
+      if (areaRequests.length >= 3) return _j({'error': 'too_many_area_requests', 'message': 'x'}, 400);
+      areaRequests.insert(0, {...body, 'id': 'ar${areaRequests.length}', 'status': 'open'});
+      return _j({'area_request': areaRequests.first}, 201);
+    }
     if (path == '/api/bookings') return _j({'bookings': [booking], 'page': 1, 'more': false});
     if (path == '/api/bookings/b1') return _j({'booking': booking});
     if (path == '/api/bookings/b1/action') {

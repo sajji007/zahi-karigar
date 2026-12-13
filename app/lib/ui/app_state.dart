@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import '../services/base.dart';
 import '../services/services.dart';
+import 'market_alerts.dart';
 import 'notifications.dart';
 import 'package:zahi_license/zahi_license.dart';
 
@@ -28,6 +29,12 @@ class AppState extends ChangeNotifier {
   DateTime _lastActivity = DateTime.now();
   Timer? _timer;
   String? lastBackupInfo;
+
+  /// Online orders: requests waiting for an answer, and a counter that goes
+  /// up when something changed online, so the Online orders screen reloads.
+  int marketWaiting = 0;
+  int marketVersion = 0;
+  MarketAlerts? _marketAlerts;
 
   Services get s => services!;
   Session? get session => services?.ctx.session;
@@ -84,6 +91,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     unawaited(_autoBackup());
     unawaited(Reminders.init().then((_) => rescheduleReminders(s)));
+    restartMarketAlerts();
+  }
+
+  /// Starts (or restarts after a settings change) the online order checks.
+  void restartMarketAlerts() {
+    _marketAlerts?.stop();
+    _marketAlerts = MarketAlerts(s, onChange: (w) {
+      marketWaiting = w;
+      marketVersion++;
+      notifyListeners();
+    })
+      ..start();
   }
 
   Future<void> _autoBackup() async {
@@ -106,6 +125,8 @@ class AppState extends ChangeNotifier {
   }
 
   void logout() {
+    _marketAlerts?.stop();
+    marketWaiting = 0;
     s.ctx.session = null;
     locked = false;
     notifyListeners();
@@ -151,6 +172,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _marketAlerts?.stop();
     _timer?.cancel();
     super.dispose();
   }

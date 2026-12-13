@@ -28,6 +28,7 @@ Working notes for whoever continues this build. Updated: 2026-12-12.
 | Installers / build scripts | written, unverified (need Windows / Android SDK) |
 | Phase 2 marketplace server + D1 schema + customer/karigar/admin web pages | done, 34 tests (API + jsdom UI), NOT deployed |
 | App: optional Online orders screen (connect, rates, actions, chat, Add to my jobs) | done, 8 service + 4 screen tests |
+| Alerts for new requests (server, web pages, app), share link + QR, area requests (karigar, customer, admin) | done 2026-12-13, server 42 tests, app 52 tests, NOT deployed |
 | Docs (build, Drive, licensing, manuals EN/UR, technical, schema, tests, security, features, limitations) | done |
 
 Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
@@ -36,6 +37,9 @@ Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
 - 2026-12-13: owner said yes. D1 zahi-karigar-market created (id in wrangler.toml); workflow Deploy marketplace ready;
   waits for the owner to add CLOUDFLARE_API_TOKEN and ADMIN_SETUP_KEY secrets and run it (docs/MARKETPLACE.md).
 - Then: make the first admin, approve test karigars in Khairpur Tamewali, try on real phones.
+- 2026-12-13: owner asked to finish other work before going live: built alerts, share link/QR and area requests
+  (migration 0003). Not tested on real phones yet: browser notifications, Android notification while the app is in
+  the background, QR scanning with a phone camera. Play Store and Cloudflare token: owner will do later.
 
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.

@@ -36,7 +36,9 @@
 - Customer side is a web app (PWA), not a Play Store app.
 - No OTP/SMS check of phone numbers; karigars are checked by the admin before approval.
 - Cash only; commission is recorded by hand in the admin panel.
-- No push notifications: the karigar sees new requests when they open Online orders (pull to refresh).
+- Alerts are not push notifications: the app checks every 2 minutes only while it is open or still running in the
+  background (Android may close it); the web pages check every minute only while the page is open. No SMS.
+- Browser notifications, background alerts on Android and QR scanning are not yet tried on real phones.
 - Pages were tested with an automated browser engine (jsdom), not yet on real phones.
 - The online session token is stored in the app's settings and is included in backups.
 - Code signing certificate for Windows (paid).

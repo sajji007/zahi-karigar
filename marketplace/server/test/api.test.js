@@ -398,3 +398,124 @@ describe('admin lists', () => {
     assert.equal((await call('POST', '/api/auth/login', { role: 'admin', phone: '03000000009', password: 'helper-pass-123' })).status, 200);
   });
 });
+
+describe('alerts', () => {
+  test('karigar and customer see the other side\'s new steps and messages since they last looked', async () => {
+    const adm = await admin();
+    const k = await approved(adm, '03011111111');
+    const c = await customer();
+    const first = await call('GET', '/api/me/updates', undefined, k.token);
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body.items, [], 'the first look only sets the starting point');
+    assert.equal(first.body.waiting, 0);
+    const since = first.body.now;
+
+    clock.advance(0.01);
+    const b = (await call('POST', '/api/bookings', { karigar_id: k.user.id, category_id: ELEC, area_id: KPT, address: 'House 1', problem: 'Fan', offer: '400' }, c.token)).body.booking;
+    clock.advance(0.01);
+    await call('POST', `/api/bookings/${b.id}/messages`, { text: 'Please come soon' }, c.token);
+
+    const u = await call('GET', '/api/me/updates?since=' + encodeURIComponent(since), undefined, k.token);
+    assert.equal(u.body.waiting, 1);
+    assert.deepEqual(u.body.items.map((x) => [x.kind, x.booking_no]), [['message', b.booking_no], ['step', b.booking_no]]);
+    assert.equal(u.body.items[1].action, 'request');
+
+    // The karigar's own steps are not news to the karigar, but they are to the customer.
+    const cBase = (await call('GET', '/api/me/updates', undefined, c.token)).body.now;
+    clock.advance(0.01);
+    await call('POST', `/api/bookings/${b.id}/action`, { action: 'quote', amount: '600' }, k.token);
+    const again = await call('GET', '/api/me/updates?since=' + encodeURIComponent(u.body.now), undefined, k.token);
+    assert.deepEqual(again.body.items, []);
+    assert.equal(again.body.waiting, 0);
+    const cu = await call('GET', '/api/me/updates?since=' + encodeURIComponent(cBase), undefined, c.token);
+    assert.equal(cu.body.waiting, 1);
+    assert.deepEqual(cu.body.items.map((x) => [x.action, x.to_status, x.amount_minor]), [['quote', 'quoted', 60000]]);
+
+    // Others' bookings never show.
+    const k2 = await approved(adm, '03011111112');
+    assert.deepEqual((await call('GET', '/api/me/updates?since=2026-01-01T00:00:00Z', undefined, k2.token)).body.items, []);
+    assert.equal((await call('GET', '/api/me/updates?since=yesterday', undefined, k.token)).body.error, 'bad_since');
+    assert.equal((await call('GET', '/api/me/updates')).status, 401);
+    assert.equal((await call('GET', '/api/me/updates', undefined, adm)).status, 403);
+  });
+});
+
+describe('share link and QR', () => {
+  test('an approved karigar has a share page and a QR code; others do not', async () => {
+    const adm = await admin();
+    const k = await karigar('03011111111');
+    assert.equal((await call('GET', `/k/${k.user.id}`)).status, 404, 'not before approval');
+    await call('POST', `/api/admin/karigars/${k.user.id}`, { action: 'approve' }, adm);
+    const p = await call('GET', `/k/${k.user.id}`);
+    assert.equal(p.status, 200);
+    assert.match(p.headers.get('content-type'), /text\/html/);
+    assert.ok(p.headers.get('content-security-policy'));
+    assert.match(p.body, /<meta property="og:title" content="Ali Electric Works · Zahi Karigar">/);
+    assert.match(p.body, /Electrician/);
+    assert.ok(p.body.includes(`href="/#/k/${k.user.id}"`));
+    assert.doesNotMatch(p.body, /<script/);
+    assert.doesNotMatch(p.body, /3011111111/, 'no phone number on the share page');
+    const q = await call('GET', `/k/${k.user.id}/qr.svg`);
+    assert.equal(q.status, 200);
+    assert.equal(q.headers.get('content-type'), 'image/svg+xml');
+    assert.match(q.body, /^<svg [^>]*viewBox="0 0 \d+ \d+"/);
+    assert.match((await call('GET', `/k/${k.user.id}/qr.svg?download=1`)).headers.get('content-disposition'), /attachment/);
+    assert.equal((await call('GET', '/k/%E0%A4%A')).status, 404);
+    assert.equal((await call('GET', '/k/nobody')).status, 404);
+  });
+
+  test('names are escaped on the share page', async () => {
+    const adm = await admin();
+    const k = await approved(adm, '03011111111', { business_name: '<b>"Ali" & Sons</b>' });
+    const p = await call('GET', `/k/${k.user.id}`);
+    assert.ok(p.body.includes('&lt;b&gt;&quot;Ali&quot; &amp; Sons&lt;/b&gt;'));
+    assert.ok(!p.body.includes('<b>"Ali"'));
+  });
+
+  test('the QR code holds the share link', async () => {
+    const { qrSvg } = await import('../src/share.js');
+    const a = qrSvg('https://karigar.zahi.pk/k/abc');
+    const b = qrSvg('https://karigar.zahi.pk/k/abd');
+    assert.notEqual(a, b);
+    assert.equal(a, qrSvg('https://karigar.zahi.pk/k/abc'));
+  });
+});
+
+describe('new areas', () => {
+  test('a karigar asks for an area; the admin adds it and the karigar is put in it', async () => {
+    const adm = await admin();
+    const k = await approved(adm, '03011111111');
+    const r = await call('POST', '/api/me/area-requests', { city: 'Khairpur Tamewali', name: 'Basti Nau', note: 'Many customers there' }, k.token);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal((await call('POST', '/api/me/area-requests', { city: 'Khairpur Tamewali', name: 'basti nau' }, k.token)).body.error, 'already_requested_area');
+    assert.equal((await call('GET', '/api/admin/stats', undefined, adm)).body.area_requests_open, 1);
+    const list = await call('GET', '/api/admin/area-requests', undefined, adm);
+    assert.equal(list.body.area_requests.length, 1);
+    assert.equal(list.body.area_requests[0].user_role, 'karigar');
+    const add = await call('POST', `/api/admin/area-requests/${r.body.area_request.id}`, { action: 'add', name_ur: 'بستی نو' }, adm);
+    assert.equal(add.status, 200, JSON.stringify(add.body));
+    assert.ok((await call('GET', '/api/meta')).body.areas.some((a) => a.id === add.body.area_id && a.name_en === 'Basti Nau' && a.name_ur === 'بستی نو'));
+    assert.ok((await call('GET', '/api/me', undefined, k.token)).body.user.profile.area_ids.includes(add.body.area_id));
+    const mine = await call('GET', '/api/me/area-requests', undefined, k.token);
+    assert.equal(mine.body.area_requests[0].status, 'added');
+    assert.equal((await call('POST', `/api/admin/area-requests/${r.body.area_request.id}`, { action: 'dismiss' }, adm)).status, 409);
+  });
+
+  test('customers can ask too; limits, link and dismiss work', async () => {
+    const adm = await admin();
+    const c = await customer();
+    const ids = [];
+    for (const n of ['Area One', 'Area Two', 'Area Three']) ids.push((await call('POST', '/api/me/area-requests', { city: 'Khairpur Tamewali', name: n }, c.token)).body.area_request.id);
+    assert.equal((await call('POST', '/api/me/area-requests', { city: 'Khairpur Tamewali', name: 'Area Four' }, c.token)).body.error, 'too_many_area_requests');
+    assert.equal((await call('POST', '/api/me/area-requests', { city: 'K', name: 'x' }, c.token)).status, 400);
+    assert.equal((await call('POST', `/api/admin/area-requests/${ids[0]}`, { action: 'add', name_en: 'Khairpur Tamewali (city)', city: 'Khairpur Tamewali' }, adm)).body.error, 'duplicate');
+    assert.equal((await call('POST', `/api/admin/area-requests/${ids[0]}`, { action: 'link', area_id: KPT }, adm)).body.area_id, KPT);
+    assert.equal((await call('POST', `/api/admin/area-requests/${ids[1]}`, { action: 'dismiss', note: 'Not yet' }, adm)).status, 200);
+    assert.equal((await call('POST', `/api/admin/area-requests/${ids[2]}`, { action: 'fly' }, adm)).body.error, 'bad_action');
+    const mine = (await call('GET', '/api/me/area-requests', undefined, c.token)).body.area_requests;
+    assert.deepEqual(mine.map((x) => x.status).sort(), ['added', 'dismissed', 'open']);
+    assert.equal((await call('GET', '/api/admin/area-requests?status=all', undefined, adm)).body.area_requests.length, 3);
+    assert.equal((await call('POST', '/api/me/area-requests', { city: 'Khairpur Tamewali', name: 'Area Four' }, c.token)).status, 201, 'room again after two were handled');
+    assert.equal((await call('GET', '/api/admin/area-requests', undefined, c.token)).status, 403);
+  });
+});

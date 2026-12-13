@@ -9,6 +9,8 @@ import '../../services/base.dart';
 import '../../services/marketplace_service.dart';
 import '../app_state.dart';
 import '../common.dart';
+import '../notifications.dart';
+import 'market_extras.dart';
 
 /// Status names shown for online bookings.
 const marketStatus = {
@@ -70,11 +72,13 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Widget _connected(AppState app, MarketplaceService m) {
-    return AsyncView<Map<String, dynamic>>(
+    return AsyncView<(Map<String, dynamic>, bool)>(
       reloadToken: '$token',
-      load: m.me,
-      builder: (c, me) {
+      load: () async => (await m.me(), await m.alertsEnabled()),
+      builder: (c, data) {
+        final (me, alerts) = data;
         final p = (me['profile'] as Map?)?.cast<String, dynamic>() ?? {};
+        final shownName = (p['business_name'] ?? me['name'] ?? '').toString();
         final approved = p['status'] == 'approved';
         final canEdit = app.can(Perm.jobsEdit) && !app.readOnly;
         return Column(children: [
@@ -103,13 +107,52 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
               if ((p['commission_due_minor'] as num? ?? 0) > 0)
                 KV(tr('Commission due to Zahi Karigar'), _rs(p['commission_due_minor'])),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(tr('Alerts for new requests')),
+                subtitle: Text(Reminders.supported
+                    ? tr('The app checks every 2 minutes while it is open or running in the background.')
+                    : tr('Alerts show on Android and Windows.')),
+                value: alerts,
+                onChanged: (v) async {
+                  await m.setAlertsEnabled(v);
+                  app.restartMarketAlerts();
+                  _reload();
+                },
+              ),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (approved)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final link = await guard(context, m.shareLink);
+                      if (link != null && mounted) await shareMarketProfile(context, shownName, link);
+                    },
+                    icon: const Icon(Icons.share),
+                    label: Text(tr('Share my profile')),
+                  ),
+                if (approved)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final link = await guard(context, m.shareLink);
+                      if (link != null && mounted) await showMarketQr(context, shownName, link);
+                    },
+                    icon: const Icon(Icons.qr_code),
+                    label: Text(tr('QR code')),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () => openPage(context, const MarketAreaPage()),
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: Text(tr('Ask for a new area')),
+                ),
+              ]),
             ],
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SegmentedButton<String>(
               segments: [
-                ButtonSegment(value: 'new', label: Text(tr('New'))),
+                ButtonSegment(value: 'new', label: Text(app.marketWaiting > 0 ? '${tr('New')} (${app.marketWaiting})' : tr('New'))),
                 ButtonSegment(value: 'open', label: Text(tr('Open'))),
                 ButtonSegment(value: 'closed', label: Text(tr('Closed'))),
               ],
@@ -120,7 +163,7 @@ class _MarketScreenState extends State<MarketScreen> {
           const Gap(8),
           Expanded(
             child: AsyncView<List<Map<String, dynamic>>>(
-              reloadToken: '$token-$filter',
+              reloadToken: '$token-$filter-${app.marketVersion}',
               load: () => m.bookings(filter: filter),
               builder: (c, rows) => rows.isEmpty
                   ? EmptyState(tr('No online requests here yet'))

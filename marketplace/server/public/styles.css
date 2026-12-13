@@ -66,3 +66,7 @@ details summary { cursor: pointer; font-weight: 600; }
 .contact .button { flex: 1; }
 .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: #263238; color: #fff; padding: .7rem 1.2rem; border-radius: 10px; z-index: 50; max-width: 90vw; }
 .toast.bad { background: var(--red); }
+/* Share link and QR code */
+img.qr { display: block; margin: .8rem auto; width: 200px; height: 200px; image-rendering: pixelated; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.share-card .link a, main.share .muted { word-break: break-all; }
+main.share { padding-top: 2rem; } main.share .logo { display: block; margin: 0 auto .5rem; }

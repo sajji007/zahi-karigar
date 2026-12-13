@@ -6,6 +6,9 @@ import { meta, searchKarigars, karigarDetail } from './public.js';
 import { register, login, logout, getMe, updateMe, changePassword } from './accounts.js';
 import { createBooking, listBookings, getBooking, bookingAction, addMessage, addReview, addComplaint, linkLocalJob, myComplaints } from './bookings.js';
 import { bootstrap, handleAdmin } from './admin.js';
+import { getUpdates } from './updates.js';
+import { requestArea, myAreaRequests } from './areas.js';
+import { sharePage } from './share.js';
 
 const CORS_OK = (origin, env, url) => {
   // The Zahi Karigar app on Android/Windows sends no Origin. This site's own
@@ -32,6 +35,9 @@ async function api(env, request, url) {
   if (a === 'me' && !b && m === 'PATCH') return updateMe(env, request, user);
   if (a === 'me' && b === 'password' && m === 'POST') return changePassword(env, request, user);
   if (a === 'me' && b === 'complaints' && m === 'GET') return myComplaints(env, user);
+  if (a === 'me' && b === 'updates' && m === 'GET') return getUpdates(env, url, user);
+  if (a === 'me' && b === 'area-requests' && m === 'GET') return myAreaRequests(env, user);
+  if (a === 'me' && b === 'area-requests' && m === 'POST') return requestArea(env, request, user);
   if (a === 'bookings' && !b && m === 'POST') return createBooking(env, request, user);
   if (a === 'bookings' && !b && m === 'GET') return listBookings(env, url, user);
   if (a === 'bookings' && b && !c && m === 'GET') return getBooking(env, b, user);
@@ -64,6 +70,12 @@ export default {
         console.error('api error', e && e.stack ? e.stack : e);
         return json({ error: 'server_error', message: 'Something went wrong. Please try again.' }, 500);
       }
+    }
+    // Share link for a karigar's profile, and its QR code.
+    const share = /^\/k\/([^/]+)(?:\/(qr\.svg))?\/?$/.exec(url.pathname);
+    if (share && request.method === 'GET') {
+      try { return await sharePage(env, url, decodeURIComponent(share[1]), share[2]); }
+      catch (e) { console.error('share error', e && e.stack ? e.stack : e); return notFoundPage(); }
     }
     // Web pages. /admin and /karigar are single-page apps with their own HTML files.
     let path = url.pathname;
