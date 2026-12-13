@@ -38,9 +38,9 @@ Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
   waits for the owner to add CLOUDFLARE_API_TOKEN and ADMIN_SETUP_KEY secrets and run it (docs/MARKETPLACE.md).
 - Then: make the first admin, approve test karigars in Khairpur Tamewali, try on real phones.
 - 2026-12-13: owner asked to finish other work before going live: built alerts, share link/QR and area requests
-- 2026-12-13: app version raised to 1.1.0 (was 1.0.0) so the new test APK can be told apart from the old one; Settings shows it.
   (migration 0003). Not tested on real phones yet: browser notifications, Android notification while the app is in
   the background, QR scanning with a phone camera. Play Store and Cloudflare token: owner will do later.
+- 2026-12-13: app version raised to 1.1.0 (was 1.0.0) so the new test APK can be told apart from the old one; Settings shows it.
 
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.
