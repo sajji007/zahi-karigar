@@ -57,7 +57,7 @@ export async function currentUser(env, request) {
   if (!m) return null;
   const th = await sha256(m[1]);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.role, u.name, u.phone, u.status, s.expires_at, s.token_hash
+    `SELECT u.id, u.role, u.name, u.phone, u.email, u.status, s.expires_at, s.token_hash
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).bind(th).first();
   if (!row) return null;
   if (row.expires_at <= nowIso(env) || row.status !== 'active') {

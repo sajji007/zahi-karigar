@@ -9,6 +9,7 @@ import { bootstrap, handleAdmin } from './admin.js';
 import { getUpdates } from './updates.js';
 import { requestArea, myAreaRequests } from './areas.js';
 import { sharePage } from './share.js';
+import { startBackup, putPart, finishBackup, listBackups, getPart, getBackupKey, putBackupKey } from './backups.js';
 
 const CORS_OK = (origin, env, url) => {
   // The Zahi Karigar app on Android/Windows sends no Origin. This site's own
@@ -21,7 +22,7 @@ const CORS_OK = (origin, env, url) => {
 async function api(env, request, url) {
   const parts = url.pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   const m = request.method;
-  const [a, b, c] = parts;
+  const [a, b, c, d, e] = parts;
   const user = await currentUser(env, request);
 
   if (a === 'health') return json({ ok: true });
@@ -38,6 +39,13 @@ async function api(env, request, url) {
   if (a === 'me' && b === 'updates' && m === 'GET') return getUpdates(env, url, user);
   if (a === 'me' && b === 'area-requests' && m === 'GET') return myAreaRequests(env, user);
   if (a === 'me' && b === 'area-requests' && m === 'POST') return requestArea(env, request, user);
+  if (a === 'me' && b === 'backups' && !c && m === 'GET') return listBackups(env, user);
+  if (a === 'me' && b === 'backups' && !c && m === 'POST') return startBackup(env, request, user);
+  if (a === 'me' && b === 'backups' && c && d === 'parts' && e !== undefined && m === 'PUT') return putPart(env, request, c, e, user);
+  if (a === 'me' && b === 'backups' && c && d === 'parts' && e !== undefined && m === 'GET') return getPart(env, c, e, user);
+  if (a === 'me' && b === 'backups' && c && d === 'finish' && m === 'POST') return finishBackup(env, c, user);
+  if (a === 'me' && b === 'backup-key' && m === 'GET') return getBackupKey(env, user);
+  if (a === 'me' && b === 'backup-key' && m === 'PUT') return putBackupKey(env, request, user);
   if (a === 'bookings' && !b && m === 'POST') return createBooking(env, request, user);
   if (a === 'bookings' && !b && m === 'GET') return listBookings(env, url, user);
   if (a === 'bookings' && b && !c && m === 'GET') return getBooking(env, b, user);

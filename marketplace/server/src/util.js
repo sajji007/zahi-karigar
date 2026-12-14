@@ -37,11 +37,11 @@ export const nowIso = (env) => (env && env.__now ? env.__now() : new Date()).toI
 
 export const uuid = () => crypto.randomUUID();
 
-export async function readJson(request) {
+export async function readJson(request, maxBytes = 64 * 1024) {
   const len = Number(request.headers.get('content-length') || 0);
-  if (len > 64 * 1024) throw bad('too_large', 'Request too large');
+  if (len > maxBytes) throw bad('too_large', 'Request too large');
   const text = await request.text();
-  if (text.length > 64 * 1024) throw bad('too_large', 'Request too large');
+  if (text.length > maxBytes) throw bad('too_large', 'Request too large');
   if (!text) return {};
   try {
     const v = JSON.parse(text);
@@ -138,3 +138,14 @@ export const page = (url) => {
   const size = Math.max(1, Math.min(50, Number(url.searchParams.get('size')) || 20));
   return { limit: size, offset: (p - 1) * size, page: p, size };
 };
+
+/** Lower-case email address, or null when empty and optional. */
+export function normalizeEmail(v, { optional = false } = {}) {
+  const e = String(v ?? '').trim().toLowerCase();
+  if (!e) {
+    if (optional) return null;
+    throw bad('bad_email', 'Please enter your email address');
+  }
+  if (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw bad('bad_email', 'Email address does not look right');
+  return e;
+}

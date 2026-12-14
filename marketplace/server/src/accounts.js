@@ -1,5 +1,5 @@
 // Registration, login and the user's own profile.
-import { HttpError, bad, json, readJson, str, text, int, rupeesToMinor, normalizePhone, idList, uuid, nowIso, audit, forbidden } from './util.js';
+import { HttpError, bad, json, readJson, str, text, int, rupeesToMinor, normalizePhone, normalizeEmail, idList, uuid, nowIso, audit, forbidden } from './util.js';
 import { hashPassword, verifyPassword, checkPasswordRules, createSession, requireUser, sha256, MAX_FAILS, LOCK_MINUTES } from './auth.js';
 
 async function checkIds(env, table, ids, field) {
@@ -39,9 +39,13 @@ export async function register(env, request) {
   if (role !== 'customer' && role !== 'karigar') throw bad('bad_role', 'Choose customer or karigar');
   const name = str(b.name, 'name', { min: 2, max: 60 });
   const phone = normalizePhone(b.phone);
+  const email = normalizeEmail(b.email, { optional: true });
   checkPasswordRules(b.password);
   const exists = await env.DB.prepare('SELECT 1 FROM users WHERE role = ? AND phone = ?').bind(role, phone).first();
   if (exists) throw new HttpError(409, 'phone_taken', 'An account with this phone number already exists. Please log in.');
+  if (email && await env.DB.prepare('SELECT 1 FROM users WHERE role = ? AND email = ?').bind(role, email).first()) {
+    throw new HttpError(409, 'email_taken', 'An account with this email already exists. Please log in.');
+  }
 
   let kf, cats, areas;
   if (role === 'karigar') {
@@ -54,8 +58,8 @@ export async function register(env, request) {
   const id = uuid();
   const now = nowIso(env);
   const stmts = [env.DB.prepare(
-    'INSERT INTO users (id, role, name, phone, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, role, name, phone, await hashPassword(b.password), now, now)];
+    'INSERT INTO users (id, role, name, phone, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, role, name, phone, email, await hashPassword(b.password), now, now)];
   if (role === 'karigar') {
     stmts.push(env.DB.prepare(
       `INSERT INTO karigar_profiles (user_id, business_name, bio, whatsapp, home_area_id, experience_years, visit_fee_minor, available, created_at, updated_at)
@@ -65,7 +69,7 @@ export async function register(env, request) {
   await env.DB.batch(stmts);
   if (role === 'karigar') await setLinks(env, id, cats, areas);
   await audit(env, id, 'user.register', 'user', id, { role });
-  const user = { id, role, name, phone };
+  const user = { id, role, name, phone, email };
   const session = await createSession(env, user);
   return json({ ...session, user: await meProfile(env, user) }, 201);
 }
@@ -74,10 +78,13 @@ export async function login(env, request) {
   const b = await readJson(request);
   const role = b.role;
   if (!['customer', 'karigar', 'admin'].includes(role)) throw bad('bad_role', 'Choose an account type');
-  const phone = normalizePhone(b.phone);
-  const u = await env.DB.prepare('SELECT * FROM users WHERE role = ? AND phone = ?').bind(role, phone).first();
+  // Log in with email or phone number.
+  const byEmail = typeof b.email === 'string' && b.email.trim() !== '';
+  const u = byEmail
+    ? await env.DB.prepare('SELECT * FROM users WHERE role = ? AND email = ?').bind(role, normalizeEmail(b.email)).first()
+    : await env.DB.prepare('SELECT * FROM users WHERE role = ? AND phone = ?').bind(role, normalizePhone(b.phone)).first();
   const now = nowIso(env);
-  const wrong = () => new HttpError(401, 'wrong_login', 'Phone number or password is wrong');
+  const wrong = () => new HttpError(401, 'wrong_login', byEmail ? 'Email or password is wrong' : 'Phone number or password is wrong');
   if (!u) {
     await verifyPassword(String(b.password || ''), 'pbkdf2$1000$AAAAAAAAAAAAAAAAAAAAAA$x'); // similar timing
     throw wrong();
@@ -103,7 +110,7 @@ export async function logout(env, request, user) {
 }
 
 export async function meProfile(env, user) {
-  const base = { id: user.id, role: user.role, name: user.name, phone: user.phone };
+  const base = { id: user.id, role: user.role, name: user.name, phone: user.phone, email: user.email ?? null };
   if (user.role !== 'karigar') return base;
   const k = await env.DB.prepare('SELECT * FROM karigar_profiles WHERE user_id = ?').bind(user.id).first();
   const cats = await env.DB.prepare('SELECT category_id FROM karigar_categories WHERE karigar_id = ?').bind(user.id).all();
@@ -140,6 +147,13 @@ export async function updateMe(env, request, user) {
   if (b.name !== undefined) {
     await env.DB.prepare('UPDATE users SET name = ?, updated_at = ? WHERE id = ?').bind(str(b.name, 'name', { min: 2, max: 60 }), now, user.id).run();
   }
+  if (b.email !== undefined) {
+    const email = normalizeEmail(b.email, { optional: true });
+    if (email && await env.DB.prepare('SELECT 1 FROM users WHERE role = ? AND email = ? AND id <> ?').bind(user.role, email, user.id).first()) {
+      throw new HttpError(409, 'email_taken', 'Another account already uses this email.');
+    }
+    await env.DB.prepare('UPDATE users SET email = ?, updated_at = ? WHERE id = ?').bind(email, now, user.id).run();
+  }
   if (user.role === 'karigar') {
     const f = karigarFields(b, true);
     const keys = Object.keys(f);
@@ -152,7 +166,7 @@ export async function updateMe(env, request, user) {
     if (b.area_ids !== undefined) { areas = idList(b.area_ids, 'areas', { max: 20 }); await checkIds(env, 'areas', areas, 'areas'); }
     await setLinks(env, user.id, cats, areas);
   }
-  const fresh = await env.DB.prepare('SELECT id, role, name, phone FROM users WHERE id = ?').bind(user.id).first();
+  const fresh = await env.DB.prepare('SELECT id, role, name, phone, email FROM users WHERE id = ?').bind(user.id).first();
   return json({ user: await meProfile(env, fresh) });
 }
 
@@ -162,12 +176,21 @@ export async function changePassword(env, request, user) {
   const u = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first();
   if (!(await verifyPassword(String(b.old_password || ''), u.password_hash))) throw new HttpError(401, 'wrong_password', 'Current password is wrong');
   checkPasswordRules(b.new_password);
+  // The backup key is wrapped with the password, so the app sends it re-wrapped with the new one.
+  const wrapped = b.backup_key_wrapped === undefined ? undefined : checkWrapped(b.backup_key_wrapped);
   await env.DB.batch([
     env.DB.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(await hashPassword(b.new_password), nowIso(env), user.id),
+    ...(wrapped === undefined ? [] : [env.DB.prepare('UPDATE users SET backup_key_wrapped = ? WHERE id = ?').bind(wrapped, user.id)]),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').bind(user.id, user.token_hash),
   ]);
   await audit(env, user.id, 'user.password', 'user', user.id);
   return json({ ok: true });
+}
+
+export function checkWrapped(v) {
+  if (v === null) return null;
+  if (typeof v !== 'string' || v.length < 20 || v.length > 2000 || !/^[A-Za-z0-9+/=_.:$-]+$/.test(v)) throw bad('bad_key', 'Backup key looks wrong');
+  return v;
 }
 
 export { sha256 };
