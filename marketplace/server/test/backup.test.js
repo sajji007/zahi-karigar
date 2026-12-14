@@ -87,7 +87,7 @@ describe('cloud backup', () => {
     assert.ok(Buffer.concat(got).equals(Buffer.from(bytes)));
   });
 
-  test('wrong hash, missing parts, wrong size and other users are refused', async () => {
+  test('missing parts, wrong size, bad files and other users are refused', async () => {
     const c = await customer();
     const other = await customer('zara@example.com', '03066666666');
     const bytes = randomBytes(1000);
@@ -98,12 +98,11 @@ describe('cloud backup', () => {
     assert.equal(small.body.error, 'bad_part_size');
     const x = await call('PUT', `/api/me/backups/${s.body.id}/parts/0`, { data: Buffer.from(bytes).toString('base64') }, other.token);
     assert.equal(x.status, 404);
-    await call('PUT', `/api/me/backups/${s.body.id}/parts/0`, { data: Buffer.from(bytes).toString('base64') }, c.token);
-    const f = await call('POST', `/api/me/backups/${s.body.id}/finish`, {}, c.token);
-    assert.equal(f.body.error, 'hash_mismatch');
+    const junk = await call('PUT', `/api/me/backups/${s.body.id}/parts/0`, { data: 'abc' }, c.token);
+    assert.equal(junk.body.error, 'bad_data');
     const exe = await call('POST', '/api/me/backups', { file_name: 'virus.exe', size_bytes: 10, sha256: 'a'.repeat(64) }, c.token);
     assert.equal(exe.body.error, 'bad_file');
-    const big = await call('POST', '/api/me/backups', { file_name: 'a.zkbak', size_bytes: 26 * 1024 * 1024, sha256: 'a'.repeat(64) }, c.token);
+    const big = await call('POST', '/api/me/backups', { file_name: 'a.zkbak', size_bytes: 6 * 1024 * 1024, sha256: 'a'.repeat(64) }, c.token);
     assert.equal(big.status, 413);
     const anon = await call('GET', '/api/me/backups');
     assert.equal(anon.status, 401);
@@ -115,6 +114,19 @@ describe('cloud backup', () => {
     for (let i = 0; i < KEEP + 2; i++) ids.push((await upload(c.token, randomBytes(100 + i))).id);
     const l = await call('GET', '/api/me/backups', undefined, c.token);
     assert.deepEqual(l.body.backups.map((b) => b.id), ids.slice(-KEEP).reverse());
+  });
+
+  test('all backups together stay under the free-plan cap', async () => {
+    env.BACKUP_TOTAL_MB = 1;
+    const a = await customer();
+    const b = await customer('zara@example.com', '03066666666');
+    await upload(a.token, randomBytes(700 * 1024));
+    const full = await call('POST', '/api/me/backups', { file_name: 'b.zkbak', size_bytes: 400 * 1024, sha256: 'a'.repeat(64) }, b.token);
+    assert.equal(full.status, 507);
+    assert.equal(full.body.error, 'storage_full');
+    // The same account can still replace its own old backups.
+    await upload(a.token, randomBytes(200 * 1024));
+    await upload(a.token, randomBytes(700 * 1024));
   });
 
   test('wrapped recovery key: save, read, re-wrap on password change', async () => {

@@ -10,6 +10,9 @@ import '../../services/marketplace_service.dart';
 import '../app_state.dart';
 import '../common.dart';
 import '../notifications.dart';
+import '../kit.dart';
+import '../theme.dart';
+import 'market_account.dart';
 import 'market_extras.dart';
 
 /// Status names shown for online bookings.
@@ -54,21 +57,42 @@ class _MarketScreenState extends State<MarketScreen> {
 
   Widget _intro(AppState app) {
     final canConnect = app.can(Perm.settings) && !app.readOnly;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      SectionCard(title: tr('Get work from online customers'), children: [
-        Text(tr('Customers can find you on the Zahi Karigar website, agree a rate with you and book you. '
-            'Their requests show here.')),
-        const Gap(8),
-        Text(tr('This is optional. Your shop data stays on this phone and the app works without internet.')),
-        const Gap(8),
-        Text(tr('First make your karigar account on the Zahi Karigar website. Once it is approved, connect it here.')),
-      ]),
-      const Gap(),
-      if (canConnect)
-        FilledButton.icon(onPressed: _connect, icon: const Icon(Icons.link), label: Text(tr('Connect online account')))
-      else
-        Text(tr('Only the owner can connect the online account.')),
-    ]);
+    final z = ZkColors.of(context);
+    Widget point(IconData i, int tile, String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            Tile3D(i, ZkColors.tile(tile), size: 42),
+            const SizedBox(width: 12),
+            Expanded(child: Text(t, style: TextStyle(color: z.ink))),
+          ]),
+        );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 30), children: [
+          Raised(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Get work from online customers'), style: TextStyle(color: z.ink, fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              point(Icons.search_rounded, 1, tr('Customers can find you on the Zahi Karigar website, agree a rate with you and book you. '
+                  'Their requests show here.')),
+              point(Icons.wifi_off_rounded, 2, tr('This is optional. Your shop data stays on this phone and the app works without internet.')),
+              point(Icons.cloud_done_rounded, 3, tr('The same email account also keeps a locked cloud backup of your shop.')),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          if (canConnect) ...[
+            GradButton(tr('Make my online account'), icon: Icons.how_to_reg_rounded, onPressed: () async {
+              if (await openPage<bool>(context, const KarigarSignupPage()) == true) _reload();
+            }),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(onPressed: _connect, icon: const Icon(Icons.login_rounded), label: Text(tr('Connect online account'))),
+          ] else
+            Text(tr('Only the owner can connect the online account.'), style: TextStyle(color: z.sub)),
+        ]),
+      ),
+    );
   }
 
   Widget _connected(AppState app, MarketplaceService m) {
@@ -169,21 +193,41 @@ class _MarketScreenState extends State<MarketScreen> {
                   ? EmptyState(tr('No online requests here yet'))
                   : RefreshIndicator(
                       onRefresh: () async => _reload(),
-                      child: ListView(children: [
-                        for (final b in rows)
-                          ListTile(
-                            leading: const Icon(Icons.storefront),
-                            title: Text('${b['booking_no']} · ${_name(b['category'] as Map?)}'),
-                            subtitle: Text('${b['customer']?['name'] ?? ''} · ${_name(b['area'] as Map?)}\n${b['problem'] ?? ''}',
-                                maxLines: 2, overflow: TextOverflow.ellipsis),
-                            isThreeLine: true,
-                            trailing: StatusChip(tr(marketStatus[b['status']] ?? '${b['status']}')),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+                        itemCount: rows.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (c, i) {
+                          final b = rows[i];
+                          final (st, col) = requestStatus(b['status'] as String?);
+                          final rate = b['agreed_minor'] ?? b['karigar_quote_minor'] ?? b['customer_offer_minor'];
+                          return Raised(
+                            padding: const EdgeInsets.all(14),
                             onTap: () async {
                               await openPage(context, MarketBookingPage(id: b['id'] as String));
                               _reload();
                             },
-                          ),
-                      ]),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Initials('${b['customer']?['name'] ?? '?'}', size: 46),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('${b['customer']?['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                                  Text('${b['booking_no']} · ${_name(b['category'] as Map?)} · ${_name(b['area'] as Map?)}',
+                                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: ZkColors.of(context).sub, fontSize: 12.5)),
+                                  const SizedBox(height: 4),
+                                  Text('${b['problem'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 8),
+                                  Pill(b['status'] == 'requested' ? tr(marketStatus['requested']!) : st, col),
+                                ]),
+                              ),
+                              if (rate != null)
+                                Text(_rs(rate), style: const TextStyle(color: ZkColors.orange, fontWeight: FontWeight.w800)),
+                            ]),
+                          );
+                        },
+                      ),
                     ),
             ),
           ),
@@ -193,34 +237,7 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Future<void> _connect() async {
-    final m = svc(context).marketplace;
-    final url = TextEditingController(text: await m.serverUrl());
-    final phone = TextEditingController(text: await m.accountPhone() ?? '');
-    final pass = TextEditingController();
-    if (!mounted) return;
-    final ok = await openPage<bool>(
-      context,
-      FormPage(
-        title: tr('Connect online account'),
-        onSave: () async =>
-            await guard(context, () async {
-              await m.connect(url: url.text, phone: phone.text, password: pass.text);
-              return true;
-            }, success: tr('Connected')) ==
-            true,
-        fields: (c) => [
-          Text(tr('Use the phone number and password of your karigar account on the Zahi Karigar website.')),
-          textField(phone, tr('Phone number'), required: true, keyboard: TextInputType.phone),
-          TextFormField(
-            controller: pass, obscureText: true,
-            decoration: InputDecoration(labelText: tr('Password')),
-            validator: (v) => v == null || v.isEmpty ? tr('Required') : null,
-          ),
-          textField(url, tr('Server address'), required: true, keyboard: TextInputType.url),
-        ],
-      ),
-    );
-    if (ok == true) _reload();
+    if (await openPage<bool>(context, const MarketConnectPage()) == true) _reload();
   }
 
   Future<void> _disconnect() async {

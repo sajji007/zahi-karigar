@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/errors.dart';
 import '../core/permissions.dart';
 import '../data/database.dart';
 import '../l10n/strings.dart';
@@ -18,6 +19,8 @@ class AppState extends ChangeNotifier {
   Object? startupError;
   bool loading = true;
   bool setupDone = false;
+  /// 'customer' or 'karigar', chosen on the first screen. Null until chosen.
+  String? appRole;
   bool locked = false;
   String? lockedUserId;
   ThemeMode themeMode = ThemeMode.light;
@@ -61,6 +64,9 @@ class AppState extends ChangeNotifier {
   Future<void> reloadSettings() async {
     final st = s.settings;
     setupDone = await st.isSetupDone();
+    appRole = await st.get('app_role');
+    // Installs from before the customer side existed are karigar shops.
+    if (appRole == null && setupDone) appRole = 'karigar';
     individual = await st.isIndividual();
     lang = await st.get('language') ?? 'en';
     L10n.lang = lang;
@@ -75,6 +81,25 @@ class AppState extends ChangeNotifier {
     L10n.lang = l;
     await s.settings.putSystem('language', l);
     notifyListeners();
+  }
+
+  /// Sets who uses this app: 'customer', 'karigar', or null to go back to the first screen.
+  Future<void> chooseRole(String? role) async {
+    appRole = role;
+    await s.settings.putSystem('app_role', role);
+    notifyListeners();
+  }
+
+  /// Restores a backup on a new phone or computer, before any shop is set
+  /// up here. Nothing local can be lost, so no owner login is needed.
+  Future<String> restoreOnNewDevice(String file, String key) async {
+    if (setupDone || await s.auth.hasAnyUser()) throw BusinessException('This device already has a shop. Use Backup & Restore.');
+    s.ctx.session = Session.system({Perm.restore, Perm.backup, Perm.settings});
+    try {
+      return await restoreBackup(file, confirmation: 'RESTORE', key: key);
+    } finally {
+      services?.ctx.session = null;
+    }
   }
 
   Future<void> setTheme(ThemeMode m) async {
@@ -108,11 +133,29 @@ class AppState extends ChangeNotifier {
   Future<void> _autoBackup() async {
     try {
       final enabled = (await s.settings.get('auto_backup')) ?? (PlatformInfo.isDesktop ? '1' : '0');
-      if (enabled != '1') return;
+      final cloud = await s.cloudBackup.available() && await s.cloudBackup.autoEnabled();
+      if (enabled != '1' && !cloud) return;
       final dir = await s.settings.get('backup_dir') ?? await PlatformInfo.defaultBackupDir();
       final keep = int.tryParse(await s.settings.get('backup_keep') ?? '') ?? 14;
-      final f = await s.backup.autoBackupIfDue(dir, keep: keep);
-      if (f != null) lastBackupInfo = f;
+      String? f;
+      if (enabled == '1') {
+        f = await s.backup.autoBackupIfDue(dir, keep: keep);
+        if (f != null) lastBackupInfo = f;
+      } else {
+        // Phone with only the online backup on: make a fresh file once a day for upload.
+        final last = DateTime.tryParse(await s.cloudBackup.lastUpload() ?? '');
+        if (last == null || DateTime.now().difference(last) > const Duration(hours: 20)) {
+          f = await s.backup.create(dir, kind: 'auto', checkPermission: false);
+          await s.backup.applyRetention(dir, 3);
+        }
+      }
+      if (f != null && cloud) {
+        try {
+          await s.cloudBackup.uploadIfDue(f, device: PlatformInfo.deviceLabel);
+        } catch (_) {
+          // No internet now: the next automatic backup tries again.
+        }
+      }
     } catch (e) {
       lastBackupInfo = 'failed: $e';
       notifyListeners();

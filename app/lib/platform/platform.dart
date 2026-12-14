@@ -16,6 +16,8 @@ class PlatformInfo {
 
   static bool get isDesktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
   static bool get isAndroid => Platform.isAndroid;
+  /// Short name of this device kind, shown next to online backups.
+  static String get deviceLabel => isAndroid ? 'Android' : Platform.isWindows ? 'Windows' : Platform.operatingSystem;
   static String get edition => isAndroid ? 'Zahi Karigar Mobile' : 'Zahi Karigar Pro';
 
   static DatabaseFactory databaseFactory() {

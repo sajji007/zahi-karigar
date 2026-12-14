@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import 'l10n/strings.dart';
 import 'ui/app_state.dart';
+import 'ui/customer/customer_app.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/setup_wizard.dart';
+import 'ui/screens/welcome_screen.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 
@@ -79,11 +81,29 @@ class _Root extends StatelessWidget {
         ),
       );
     }
-    if (!app.setupDone) return const SetupWizard();
+    if (app.appRole == null) return const WelcomeScreen();
+    if (app.appRole == 'customer') return const CustomerApp();
+    if (!app.setupDone) return const _KarigarStart();
     if (app.session == null) return const LoginScreen();
     if (app.locked) return const LoginScreen(lockMode: true);
     return const AppShell();
   }
+}
+
+/// A karigar on a fresh device: set up a new shop, or bring one back from
+/// the online backup.
+class _KarigarStart extends StatefulWidget {
+  const _KarigarStart();
+  @override
+  State<_KarigarStart> createState() => _KarigarStartState();
+}
+
+class _KarigarStartState extends State<_KarigarStart> {
+  bool wizard = false;
+  @override
+  Widget build(BuildContext context) => wizard
+      ? SetupWizard(onBack: () => setState(() => wizard = false))
+      : KarigarStartScreen(onNewShop: () => setState(() => wizard = true));
 }
 
 /// Bundled fonts are not Dart packages, so their licences are added by hand
@@ -91,6 +111,7 @@ class _Root extends StatelessWidget {
 void _registerFontLicences() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Noto Naskh Arabic'], await rootBundle.loadString('assets/fonts/NotoNaskhArabic-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
     yield LicenseEntryWithLineBreaks(['DejaVu Sans'], await rootBundle.loadString('assets/fonts/DejaVu-LICENSE.txt'));
   });
 }

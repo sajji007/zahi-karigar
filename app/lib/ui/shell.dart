@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../core/permissions.dart';
 import '../l10n/strings.dart';
 import 'app_state.dart';
+import 'kit.dart';
+import 'theme.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/backup_screen.dart';
 import 'screens/bookings_screen.dart';
@@ -75,12 +77,16 @@ class _AppShellState extends State<AppShell> {
     final items = navItems.where((n) => (n.perm == null || app.can(n.perm!)) && !(n.businessOnly && app.individual)).toList();
     if (!items.any((n) => n.id == ctl.current)) ctl.current = 'home';
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final idx = items.indexWhere((n) => n.id == ctl.current);
 
-    final body = Column(children: [
-      if (app.license != null && (app.license!.readOnly || app.license!.showWarning)) _LicenseBanner(onOpen: () => ctl.go('settings')),
-      Expanded(child: KeyedSubtree(key: ValueKey('${ctl.current}-${app.lang}'), child: items[idx].build())),
-    ]);
+    // Built inside the listener below, so switching sections shows the new screen.
+    Widget bodyNow() {
+      var idx = items.indexWhere((n) => n.id == ctl.current);
+      if (idx < 0) idx = 0;
+      return Column(children: [
+        if (app.license != null && (app.license!.readOnly || app.license!.showWarning)) _LicenseBanner(onOpen: () => ctl.go('settings')),
+        Expanded(child: KeyedSubtree(key: ValueKey('${items[idx].id}-${app.lang}'), child: items[idx].build())),
+      ]);
+    }
 
     final shortcuts = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.keyL, control: true): app.lock,
@@ -104,17 +110,13 @@ class _AppShellState extends State<AppShell> {
                 ? Scaffold(
                     body: Row(children: [
                       _Sidebar(items: items, current: ctl.current, onTap: ctl.go),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: body),
+
+                      Expanded(child: bodyNow()),
                     ]),
                   )
                 : Scaffold(
-                    drawer: Drawer(child: _Sidebar(items: items, current: ctl.current, onTap: (id) {
-                      Navigator.pop(context);
-                      ctl.go(id);
-                    })),
-                    body: body,
-                    bottomNavigationBar: _bottomBar(items),
+                    body: bodyNow(),
+                    bottomNavigationBar: _bottomBar(context, app, items),
                   ),
           ),
         ),
@@ -122,18 +124,140 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget? _bottomBar(List<NavItem> items) {
-    final quick = items.where((n) => ['home', 'jobs', 'customers', 'invoices'].contains(n.id)).toList();
-    if (quick.length < 2) return null;
-    final i = quick.indexWhere((n) => n.id == ctl.current);
-    return NavigationBar(
-      selectedIndex: i < 0 ? 0 : i,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      onDestinationSelected: (x) => ctl.go(quick[x].id),
-      destinations: [for (final n in quick) NavigationDestination(icon: Icon(n.icon), label: tr(n.label))],
+  /// Phone: Home, Orders, a big "+" for a new job, Jobs, and More.
+  Widget _bottomBar(BuildContext context, AppState app, List<NavItem> items) {
+    final quick = [
+      for (final id in ['home', 'market', 'jobs', 'customers'])
+        ...items.where((n) => n.id == id),
+    ].take(3).toList();
+    final entries = [
+      for (final n in quick) NavEntry(_roundIcon(n.icon), tr(n.id == 'market' ? 'Orders' : n.label)),
+      NavEntry(Icons.grid_view_rounded, tr('More')),
+    ];
+    var i = quick.indexWhere((n) => n.id == ctl.current);
+    if (i < 0) i = quick.length;
+    final canPlus = app.can(Perm.jobsCreate);
+    return ZkBottomNav(
+      items: entries,
+      current: i,
+      plusLabel: tr('New job'),
+      onPlus: canPlus ? () => openNewJob(context) : null,
+      onTap: (x) => x < quick.length ? ctl.go(quick[x].id) : _more(context, app, items),
+    );
+  }
+
+  void _more(BuildContext context, AppState app, List<NavItem> items) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) {
+        final z = ZkColors.of(c);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Initials(app.businessName, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(app.businessName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: z.ink, fontWeight: FontWeight.w800, fontSize: 17)),
+                    Text('${app.session?.userName ?? ''} · ${label(roleLabels, app.session?.roleCode)}',
+                        style: TextStyle(color: z.sub, fontSize: 13)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              LayoutBuilder(builder: (c, box) {
+                final cols = box.maxWidth > 520 ? 5 : 4;
+                return GridView.count(
+                  crossAxisCount: cols,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: .82,
+                  children: [
+                    for (var k = 0; k < items.length; k++)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () {
+                          Navigator.pop(c);
+                          ctl.go(items[k].id);
+                        },
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Tile3D(_roundIcon(items[k].icon), ZkColors.tile(k), size: 50),
+                          const SizedBox(height: 6),
+                          Text(tr(items[k].label), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: z.ink, fontSize: 12, fontWeight: FontWeight.w600, height: 1.15)),
+                        ]),
+                      ),
+                  ],
+                );
+              }),
+              const SizedBox(height: 10),
+              Row(children: [
+                IconButton.filledTonal(
+                  tooltip: tr('Switch language'),
+                  onPressed: () => app.setLanguage(app.lang == 'ur' ? 'en' : 'ur'),
+                  icon: const Icon(Icons.translate_rounded),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: tr('Light / dark'),
+                  onPressed: () => app.setTheme(app.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark),
+                  icon: const Icon(Icons.brightness_6_rounded),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: tr('Lock (Ctrl+L)'),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    app.lock();
+                  },
+                  icon: const Icon(Icons.lock_rounded),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: ZkColors.red),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    app.logout();
+                  },
+                  icon: const Icon(Icons.logout_rounded),
+                  label: Text(tr('Log out')),
+                ),
+              ]),
+            ]),
+          ),
+        );
+      },
     );
   }
 }
+
+/// The rounded version of a menu icon, for the softer new look.
+IconData _roundIcon(IconData i) => _round[i] ?? i;
+final _round = <IconData, IconData>{
+  Icons.dashboard: Icons.space_dashboard_rounded,
+  Icons.people: Icons.people_alt_rounded,
+  Icons.build: Icons.build_rounded,
+  Icons.calendar_month: Icons.calendar_month_rounded,
+  Icons.storefront: Icons.storefront_rounded,
+  Icons.request_quote: Icons.request_quote_rounded,
+  Icons.receipt_long: Icons.receipt_long_rounded,
+  Icons.account_balance_wallet: Icons.account_balance_wallet_rounded,
+  Icons.inventory_2: Icons.inventory_2_rounded,
+  Icons.local_shipping: Icons.local_shipping_rounded,
+  Icons.badge: Icons.badge_rounded,
+  Icons.verified_user: Icons.verified_user_rounded,
+  Icons.bar_chart: Icons.bar_chart_rounded,
+  Icons.chat: Icons.chat_rounded,
+  Icons.backup: Icons.backup_rounded,
+  Icons.settings: Icons.settings_rounded,
+};
 
 class _Sidebar extends StatelessWidget {
   final List<NavItem> items;
@@ -143,53 +267,83 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
+    final z = ZkColors.of(context);
     return SizedBox(
-      width: 250,
+      width: 260,
       child: Material(
-        color: Theme.of(context).brightness == Brightness.dark ? null : const Color(0xFFF2F6FC),
+        color: z.card,
         child: SafeArea(
           child: Column(children: [
             Container(
               width: double.infinity,
-              color: cs.primary,
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(app.businessName, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: cs.onPrimary, fontSize: 18, fontWeight: FontWeight.bold)),
-                Text('${app.session?.userName ?? ''} · ${label(roleLabels, app.session?.roleCode)}',
-                    style: TextStyle(color: cs.onPrimary.withValues(alpha: 0.85))),
+              margin: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+              decoration: BoxDecoration(
+                gradient: ZkColors.grad,
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [BoxShadow(color: ZkColors.pink.withValues(alpha: .3), blurRadius: 16, offset: const Offset(0, 6))],
+              ),
+              child: Row(children: [
+                Initials(app.businessName, size: 42, colors: const [Colors.white, Color(0xFFFFE3D0)]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(app.businessName, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                    Text('${app.session?.userName ?? ''} · ${label(roleLabels, app.session?.roleCode)}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .88), fontSize: 12.5)),
+                  ]),
+                ),
               ]),
             ),
             Expanded(
-              child: ListView(children: [
+              child: ListView(padding: const EdgeInsets.symmetric(horizontal: 10), children: [
                 for (final n in items)
-                  ListTile(
-                    leading: Icon(n.icon),
-                    title: Text(tr(n.label)),
-                    selected: n.id == current,
-                    selectedTileColor: cs.primary.withValues(alpha: 0.1),
-                    onTap: () => onTap(n.id),
-                    dense: true,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Material(
+                      color: n.id == current ? ZkColors.orange.withValues(alpha: .12) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => onTap(n.id),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          child: Row(children: [
+                            Icon(_roundIcon(n.icon), size: 22, color: n.id == current ? ZkColors.orange : z.sub),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(tr(n.label), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: n.id == current ? ZkColors.orange : z.ink,
+                                      fontWeight: n.id == current ? FontWeight.w800 : FontWeight.w600)),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ),
                   ),
               ]),
             ),
-            const Divider(height: 1),
-            Row(children: [
-              IconButton(
-                tooltip: tr('Switch language'),
-                onPressed: () => app.setLanguage(app.lang == 'ur' ? 'en' : 'ur'),
-                icon: const Icon(Icons.translate),
-              ),
-              IconButton(
-                tooltip: tr('Light / dark'),
-                onPressed: () => app.setTheme(app.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark),
-                icon: const Icon(Icons.brightness_6),
-              ),
-              IconButton(tooltip: tr('Lock (Ctrl+L)'), onPressed: app.lock, icon: const Icon(Icons.lock)),
-              const Spacer(),
-              IconButton(tooltip: tr('Log out'), onPressed: app.logout, icon: const Icon(Icons.logout)),
-            ]),
+            Divider(height: 1, color: z.line),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(children: [
+                IconButton(
+                  tooltip: tr('Switch language'),
+                  onPressed: () => app.setLanguage(app.lang == 'ur' ? 'en' : 'ur'),
+                  icon: const Icon(Icons.translate_rounded),
+                ),
+                IconButton(
+                  tooltip: tr('Light / dark'),
+                  onPressed: () => app.setTheme(app.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark),
+                  icon: const Icon(Icons.brightness_6_rounded),
+                ),
+                IconButton(tooltip: tr('Lock (Ctrl+L)'), onPressed: app.lock, icon: const Icon(Icons.lock_rounded)),
+                const Spacer(),
+                IconButton(tooltip: tr('Log out'), onPressed: app.logout, icon: const Icon(Icons.logout_rounded)),
+              ]),
+            ),
           ]),
         ),
       ),

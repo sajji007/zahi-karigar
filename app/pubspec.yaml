@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.14.3
@@ -84,7 +84,17 @@ flutter:
   assets:
     - assets/fonts/NotoNaskhArabic-OFL.txt
     - assets/fonts/DejaVu-LICENSE.txt
+    - assets/fonts/Inter-OFL.txt
   fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.otf
+        - asset: assets/fonts/Inter-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.otf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.otf
+          weight: 800
     - family: NotoNaskh
       fonts:
         - asset: assets/fonts/NotoNaskhArabic.ttf

@@ -40,12 +40,24 @@ class MarketplaceService extends Service {
 
   static const defaultUrl = 'https://karigar.zahi.pk';
   static const _kUrl = 'market_url', _kToken = 'market_token', _kName = 'market_name', _kPhone = 'market_phone';
-  static const _kUser = 'market_user_id', _kSince = 'market_since', _kAlerts = 'market_alerts';
+  static const _kUser = 'market_user_id', _kEmail = 'market_email', _kSince = 'market_since', _kAlerts = 'market_alerts';
   static const _timeout = Duration(seconds: 20);
 
   /// Friendly English text (translated in the app) for the server's error codes.
   static const errorTexts = {
     'wrong_login': 'Phone number or password is wrong',
+    'wrong_login_email': 'Email or password is wrong',
+    'email_taken': 'An account with this email already exists. Please log in.',
+    'phone_taken': 'An account with this phone number already exists. Please log in.',
+    'bad_email': 'Email address does not look right',
+    'weak_password': 'Password must be at least 8 characters',
+    'wrong_password': 'Current password is wrong',
+    'already_requested': 'You already have an open request with this karigar',
+    'karigar_unavailable': 'This karigar is not taking requests right now',
+    'already_reviewed': 'You already rated this work',
+    'too_large': 'Backup is larger than 5 MB',
+    'storage_full': 'Online backup space is full right now. Your data is safe on this device. Please tell Zahi Tech.',
+    'busy': 'Another backup upload is still running. Try again later.',
     'locked': 'Too many wrong tries. Please wait 15 minutes and try again.',
     'blocked': 'This online account is blocked. Please contact Zahi Karigar support.',
     'unauthorized': 'Your online login has ended. Please connect again.',
@@ -63,6 +75,7 @@ class MarketplaceService extends Service {
   Future<bool> isConnected() async => ((await settings.get(_kToken)) ?? '').isNotEmpty;
   Future<String?> accountName() => settings.get(_kName);
   Future<String?> accountPhone() => settings.get(_kPhone);
+  Future<String?> accountEmail() => settings.get(_kEmail);
 
   static String cleanUrl(String url) {
     var u = url.trim();
@@ -77,12 +90,18 @@ class MarketplaceService extends Service {
     return u;
   }
 
-  Future<Map<String, dynamic>> _call(String method, String path, {Object? body, bool auth = true, String? base}) async {
+  /// Calls the server with the login stored under [tokenKey]. The customer
+  /// side and cloud backup use this too.
+  Future<Map<String, dynamic>> callAs(String tokenKey, String method, String path, {Object? body, bool auth = true, String? base}) =>
+      _call(method, path, body: body, auth: auth, base: base, tokenKey: tokenKey);
+
+  Future<Map<String, dynamic>> _call(String method, String path,
+      {Object? body, bool auth = true, String? base, String tokenKey = _kToken}) async {
     final url = Uri.parse('${base ?? await serverUrl()}/api$path');
     final headers = <String, String>{'accept': 'application/json'};
     if (body != null) headers['content-type'] = 'application/json';
     if (auth) {
-      final t = await settings.get(_kToken);
+      final t = await settings.get(tokenKey);
       if (t == null || t.isEmpty) throw MarketplaceException('unauthorized', errorTexts['unauthorized']!);
       headers['authorization'] = 'Bearer $t';
     }
@@ -112,7 +131,7 @@ class MarketplaceService extends Service {
       final code = (data['error'] as String?) ?? 'server_error';
       if (res.statusCode == 401 && auth) {
         // The session ended on the server; forget it here too.
-        await settings.putSystem(_kToken, null);
+        await settings.putSystem(tokenKey, null);
         throw MarketplaceException('unauthorized', errorTexts['unauthorized']!);
       }
       throw MarketplaceException(code, errorTexts[code] ?? (data['message'] as String?) ?? 'Something went wrong');
@@ -122,17 +141,52 @@ class MarketplaceService extends Service {
 
   /// Logs in with an online karigar account. Only the owner (settings
   /// permission) can connect the shop.
-  Future<Map<String, dynamic>> connect({required String url, required String phone, required String password}) async {
+  /// [login] is the account's email address or phone number.
+  Future<Map<String, dynamic>> connect({required String url, String? phone, String? email, required String password}) async {
     requireWritable(Perm.settings);
     final base = cleanUrl(url);
-    if (phone.trim().isEmpty || password.isEmpty) throw ValidationException('Phone and password are required');
-    final r = await _call('POST', '/auth/login',
-        body: {'role': 'karigar', 'phone': phone.trim(), 'password': password}, auth: false, base: base);
+    final id = (email ?? phone ?? '').trim();
+    if (id.isEmpty || password.isEmpty) throw ValidationException('Email and password are required');
+    final byEmail = id.contains('@');
+    Map<String, dynamic> r;
+    try {
+      r = await _call('POST', '/auth/login',
+          body: {'role': 'karigar', if (byEmail) 'email': id else 'phone': id, 'password': password}, auth: false, base: base);
+    } on MarketplaceException catch (e) {
+      if (byEmail && e.code == 'wrong_login') throw MarketplaceException('wrong_login', errorTexts['wrong_login_email']!);
+      rethrow;
+    }
+    return _saveLogin(base, r);
+  }
+
+  /// Makes a new online karigar account from inside the app and connects it.
+  Future<Map<String, dynamic>> registerKarigar({required String url, required String name, required String email,
+      required String phone, required String password, String? businessName, required List<String> categoryIds,
+      required List<String> areaIds, int experienceYears = 0, String? visitFee, String? bio}) async {
+    requireWritable(Perm.settings);
+    final base = cleanUrl(url);
+    if (categoryIds.isEmpty) throw ValidationException('Choose at least one service');
+    if (areaIds.isEmpty) throw ValidationException('Choose at least one area');
+    final r = await _call('POST', '/auth/register', auth: false, base: base, body: {
+      'role': 'karigar', 'name': name.trim(), 'email': email.trim(), 'phone': phone.trim(), 'password': password,
+      if (businessName != null && businessName.trim().isNotEmpty) 'business_name': businessName.trim(),
+      'category_ids': categoryIds, 'area_ids': areaIds, 'experience_years': experienceYears,
+      if (visitFee != null && visitFee.trim().isNotEmpty) 'visit_fee': visitFee.trim().replaceAll(',', ''),
+      if (bio != null && bio.trim().isNotEmpty) 'bio': bio.trim(),
+    });
+    return _saveLogin(base, r);
+  }
+
+  /// Public lists of services and areas (no login needed).
+  Future<Map<String, dynamic>> meta({String? url}) => _call('GET', '/meta', auth: false, base: url == null ? null : cleanUrl(url));
+
+  Future<Map<String, dynamic>> _saveLogin(String base, Map<String, dynamic> r) async {
     final user = (r['user'] as Map?)?.cast<String, dynamic>() ?? {};
     await settings.putSystem(_kUrl, base);
     await settings.putSystem(_kToken, r['token'] as String?);
     await settings.putSystem(_kName, user['name']?.toString());
     await settings.putSystem(_kPhone, user['phone']?.toString());
+    await settings.putSystem(_kEmail, user['email']?.toString());
     await settings.putSystem(_kUser, user['id']?.toString());
     await settings.putSystem(_kSince, null);
     await audit(db, 'market.connect', 'settings', null, {'url': base});

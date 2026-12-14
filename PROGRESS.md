@@ -1,6 +1,6 @@
 # Zahi Karigar — build progress
 
-Working notes for whoever continues this build. Updated: 2026-12-12.
+Working notes for whoever continues this build. Updated: 2026-12-14.
 
 ## Layout
 - `app/` — Flutter app (one codebase: Android "Zahi Karigar Mobile" + Windows "Zahi Karigar Pro").
@@ -31,7 +31,8 @@ Working notes for whoever continues this build. Updated: 2026-12-12.
 | Alerts for new requests (server, web pages, app), share link + QR, area requests (karigar, customer, admin) | done 2026-12-13, server 42 tests, app 52 tests, NOT deployed |
 | Docs (build, Drive, licensing, manuals EN/UR, technical, schema, tests, security, features, limitations) | done |
 
-Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
+Latest full run (2026-12-14): app 59 tests + 2 skipped online tests, server 50 tests, all passed; the online
+end-to-end test passed against the local server. Earlier run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
 
 ## Phase 2 marketplace: next steps
 - 2026-12-13: owner said yes. D1 zahi-karigar-market created (id in wrangler.toml); workflow Deploy marketplace ready;
@@ -41,6 +42,17 @@ Latest full run: 61 automated tests passed, 0 failed (see docs/TEST_REPORT.md).
   (migration 0003). Not tested on real phones yet: browser notifications, Android notification while the app is in
   the background, QR scanning with a phone camera. Play Store and Cloudflare token: owner will do later.
 - 2026-12-13: app version raised to 1.1.0 (was 1.0.0) so the new test APK can be told apart from the old one; Settings shows it.
+
+## 2026-12-14: version 1.2.0, new design, customer app, email accounts, cloud backup
+- Owner picked design "Bazaar Orange" (orange gradient, 3D tiles, rounded cards). New kit in `app/lib/ui/kit.dart`,
+  colours in `theme.dart`, Inter font for English.
+- First start asks Customer or Karigar (`welcome_screen.dart`). Customer app in `app/lib/ui/customer/`.
+- Karigar: new setup wizard, login, phone bottom bar with + New job and a More sheet, dashboard, all forms (FormPage).
+- Online: email sign-in, karigar sign-up from the app (`market_account.dart`), cloud backup (`cloud_backup_service.dart`,
+  server `src/backups.js`, migration 0004). Free-plan limits: 5 MB per backup, 2 kept, 250 MB total.
+- Bug fixed: on the phone layout, choosing a section from the More sheet did not change the screen.
+- Tests: `test/new_ui_test.dart` (3 screen sizes × EN/UR), `test/online_e2e_test.dart` (run with ZK_E2E_URL).
+- Still needs the owner: GitHub secrets + run Deploy marketplace, licence key, Android keystore, real-device tests.
 
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.

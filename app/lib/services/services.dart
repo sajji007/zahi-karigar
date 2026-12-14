@@ -7,6 +7,8 @@ import 'auth_service.dart';
 import 'backup_service.dart';
 import 'base.dart';
 import 'booking_service.dart';
+import 'cloud_backup_service.dart';
+import 'customer_market_service.dart';
 import 'customer_service.dart';
 import 'dashboard_service.dart';
 import 'inventory_service.dart';
@@ -50,6 +52,8 @@ class Services {
   late final ReportService reports = ReportService(ctx, ledger);
   late final DashboardService dashboard = DashboardService(ctx, ledger, accounts, inventory, invoices);
   late final BackupService backup = BackupService(ctx, settings, factory, database.path);
+  late final CloudBackupService cloudBackup = CloudBackupService(ctx, settings, marketplace, backup);
+  late final CustomerMarketService customerMarket = CustomerMarketService(settings, marketplace);
   late final LicenseService license;
 
   Services(this.database, this.factory, {Clock? clock, required Future<String> Function() deviceCode,

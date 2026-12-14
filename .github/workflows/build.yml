@@ -16,7 +16,7 @@ on:
 
 env:
   FLUTTER_VERSION: "3.50.3"
-  APP_VERSION: "1.1.0"
+  APP_VERSION: "1.2.0"
   ZK_LICENSE_PUBKEYS: ${{ vars.ZK_LICENSE_PUBKEYS }}
 
 jobs:

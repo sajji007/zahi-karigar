@@ -33,6 +33,25 @@ goes live when the owner adds the Cloudflare token to GitHub (see Going live). N
   an area that already exists under another spelling, or does not add it with a note. A karigar who asked is put in
   the area automatically.
 
+## App version 1.2.0: one app for customers and karigars, email accounts, cloud backup (2026-12-14)
+- On first start the app asks **"Customer or Karigar?"**. A customer gets an online-only shopping-style app: search by
+  kaam and area, karigar profile, send a request (kaam, area, when, problem, address, offered rate), My requests,
+  agree the rate, chat, call/WhatsApp after the booking is confirmed, review, report a problem, account page.
+  A karigar gets the offline shop app (new shop, or bring the shop back from the cloud on a new device).
+- **Email accounts**: customers and karigars can sign up and sign in with email or mobile number and a password.
+  Karigars can also make their online account from inside the app (Online orders → Make my online account).
+  There is no "forgot password" by email yet, because sending mail needs a mail service.
+- **Cloud backup** (Backup & Restore → Cloud backup) uses the karigar's online account and runs on the Cloudflare
+  free plan, stored in the same D1 database:
+  - the app encrypts the backup on the phone/PC first; the server only stores the locked file, in 512 KB parts;
+  - at most 5 MB per backup, the last 2 backups are kept per account, and all backups together are capped at
+    250 MB (setting `BACKUP_TOTAL_MB`), well inside the free 500 MB D1 database; over the cap the server says
+    "storage full";
+  - the recovery key can be saved online locked with the account password, so a new device can restore with just
+    the email and password; the app checks the file's fingerprint after download;
+  - automatic upload after the daily local backup can be switched on in the app.
+- Server change: migration `0004_email_cloud_backup.sql` (applied by the Deploy marketplace workflow).
+
 ## Not included on purpose
 - No push service (Firebase) yet: alerts come only while a page or the app is open or running. When Android closes
   the app, alerts stop until it is opened again. Firebase push needs a Firebase project of Zahi Tech's own.

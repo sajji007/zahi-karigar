@@ -43,3 +43,8 @@
 - The online session token is stored in the app's settings and is included in backups.
 - Code signing certificate for Windows (paid).
 - A separate customer-facing approval link for quotations (approval is recorded manually, offline, as specified).
+- No password reset by email yet (needs a mail service). The admin can help a user who forgot the password.
+- Cloud backup: at most 5 MB per backup, last 2 kept per account, 250 MB for everyone together (free plan limits).
+  A bigger shop with many photos needs a paid storage plan later.
+- The customer side of the app needs internet; only the karigar's shop app works offline.
+

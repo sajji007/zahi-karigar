@@ -13,7 +13,12 @@ import '../../platform/drive_backup.dart';
 import '../../platform/platform.dart';
 import '../../services/backup_service.dart';
 import '../app_state.dart';
+import '../../services/cloud_backup_service.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
+import 'market_account.dart';
+import 'welcome_screen.dart' show fileSize, fmtWhen;
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -82,6 +87,7 @@ class _BackupScreenState extends State<BackupScreen> {
               ),
             ]),
           ]),
+          _cloudCard(app),
           if (app.can(Perm.settings) && !app.readOnly)
             SectionCard(title: tr('Automatic backup'), children: [
               SwitchListTile(
@@ -192,6 +198,150 @@ class _BackupScreenState extends State<BackupScreen> {
     final ok = await _busy(() => svc(context).backup.verify(file));
     if (!mounted || ok == null) return;
     toast(context, ok ? tr('Backup is complete and readable') : tr('Backup failed the check'), error: !ok);
+  }
+
+  // ---- Cloud backup on the shop's online email account ----
+
+  Future<(bool, String?, String?, bool, Map<String, dynamic>?)> _cloudLoad() async {
+    final s = svc(context);
+    final on = await s.cloudBackup.available();
+    if (!on) return (false, null, null, false, null);
+    final email = await s.marketplace.accountEmail() ?? await s.marketplace.accountPhone();
+    final last = await s.cloudBackup.lastUpload();
+    final auto = await s.cloudBackup.autoEnabled();
+    Map<String, dynamic>? list;
+    try {
+      list = await s.cloudBackup.list();
+    } catch (_) {
+      list = null; // offline: still show the card
+    }
+    return (true, email, last, auto, list);
+  }
+
+  Widget _cloudCard(AppState app) {
+    final z = ZkColors.of(context);
+    return AsyncView<(bool, String?, String?, bool, Map<String, dynamic>?)>(
+      reloadToken: token,
+      load: _cloudLoad,
+      builder: (c, v) {
+        final (on, email, last, auto, list) = v;
+        final owner = app.can(Perm.settings) && !app.readOnly;
+        if (!on) {
+          return SectionCard(title: tr('Cloud backup'), children: [
+            Row(children: [
+              const Tile3D(Icons.cloud_rounded, [Color(0xFF4FA8FF), Color(0xFF2962FF)], size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(tr('Keep a locked copy of your shop online with your email account. '
+                    'On a new phone, log in with the same email to bring your shop back.')),
+              ),
+            ]),
+            const Gap(),
+            if (owner)
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton.icon(
+                  icon: const Icon(Icons.how_to_reg_rounded),
+                  label: Text(tr('Make my online account')),
+                  onPressed: () async {
+                    if (await openPage<bool>(context, const KarigarSignupPage()) == true) _reload();
+                  },
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.login_rounded),
+                  label: Text(tr('I already have an account')),
+                  onPressed: () async {
+                    if (await openPage<bool>(context, const MarketConnectPage()) == true) _reload();
+                  },
+                ),
+              ])
+            else
+              Text(tr('Only the owner can connect the online account.'), style: TextStyle(color: z.sub)),
+          ]);
+        }
+        final backups = [for (final b in (list?['backups'] as List? ?? const [])) (b as Map).cast<String, dynamic>()];
+        final hasKey = list?['has_key'] == true;
+        return SectionCard(title: tr('Cloud backup'), children: [
+          KV(tr('Account'), email ?? ''),
+          KV(tr('Last upload'), last == null ? tr('Never') : fmtWhen(last)),
+          if (list == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(tr('No internet right now. Your backups will upload when you are online.'), style: TextStyle(color: z.sub)),
+            ),
+          if (owner)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Upload a backup online once a day')),
+              subtitle: Text(tr('Only the newest {n} online backups are kept. Each can be up to 5 MB.').replaceAll('{n}', '${CloudBackupService.keep}')),
+              value: auto,
+              onChanged: (x) async {
+                await svc(context).cloudBackup.setAuto(x);
+                _reload();
+              },
+            ),
+          if (list != null && !hasKey && owner)
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: ZkColors.amber.withValues(alpha: .12), borderRadius: BorderRadius.circular(16)),
+              child: Row(children: [
+                const Icon(Icons.key_rounded, color: ZkColors.amber),
+                const SizedBox(width: 10),
+                Expanded(child: Text(tr('Save your recovery key online too, locked with your password, so a new phone needs only your email and password.'))),
+              ]),
+            ),
+          const Gap(8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(
+              icon: const Icon(Icons.cloud_upload_rounded),
+              label: Text(tr('Upload backup now')),
+              onPressed: busy || !app.can(Perm.backup) || list == null ? null : _cloudUpload,
+            ),
+            if (owner && list != null)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.key_rounded),
+                label: Text(hasKey ? tr('Update key online') : tr('Save key online')),
+                onPressed: busy ? null : _saveKeyOnline,
+              ),
+          ]),
+          if (backups.isNotEmpty) ...[
+            const Gap(),
+            Text(tr('Online backups'), style: Theme.of(context).textTheme.titleSmall),
+            for (final b in backups)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cloud_done_rounded, color: ZkColors.blue),
+                title: Text(fmtWhen(b['created_at'] as String?)),
+                subtitle: Text('${fileSize((b['size_bytes'] as num).toInt())}${b['device'] != null ? ' · ${b['device']}' : ''}'),
+                trailing: app.can(Perm.restore)
+                    ? TextButton(onPressed: busy ? null : () => _cloudRestore(b), child: Text(tr('Restore')))
+                    : null,
+              ),
+          ],
+        ]);
+      },
+    );
+  }
+
+  Future<void> _cloudUpload() async {
+    final s = svc(context);
+    final dir = await s.settings.get('backup_dir') ?? await PlatformInfo.defaultBackupDir();
+    await _busy(() => s.cloudBackup.backupNow(dir, device: PlatformInfo.deviceLabel), success: tr('Backup uploaded'));
+    _reload();
+  }
+
+  Future<void> _saveKeyOnline() async {
+    final pass = await askText(context, tr('Your online account password'), keyboard: TextInputType.visiblePassword);
+    if (pass == null || !mounted) return;
+    await _busy(() => svc(context).cloudBackup.saveKeyOnline(pass), success: tr('Recovery key saved online'));
+    _reload();
+  }
+
+  Future<void> _cloudRestore(Map<String, dynamic> b) async {
+    final dir = p.join((await PlatformInfo.dataDir()).path, 'incoming');
+    if (!mounted) return;
+    final path = await _busy(() => svc(context).cloudBackup.download(b, dir));
+    if (path != null) await _restore(path);
   }
 
   Widget _driveCard(AppState app) {

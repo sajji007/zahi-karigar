@@ -7,6 +7,7 @@ import '../core/money.dart';
 import '../l10n/strings.dart';
 import '../services/services.dart';
 import 'app_state.dart';
+import 'kit.dart';
 
 AppState appOf(BuildContext c) => c.read<AppState>();
 Services svc(BuildContext c) => c.read<AppState>().s;
@@ -253,11 +254,21 @@ class StatTile extends StatelessWidget {
     return Card(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(22),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(children: [
-            CircleAvatar(backgroundColor: c.withValues(alpha: 0.12), child: Icon(icon, color: c)),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                gradient: LinearGradient(
+                    colors: [Color.lerp(c, Colors.white, .35)!, c], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                boxShadow: [BoxShadow(color: c.withValues(alpha: .35), offset: const Offset(0, 6), blurRadius: 10)],
+              ),
+              child: Icon(icon, color: Colors.white, size: 24),
+            ),
             const Gap(),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -340,25 +351,32 @@ class _FormPageState extends State<FormPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.title), actions: [
-          Padding(
-            padding: const EdgeInsets.all(6),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Theme.of(context).colorScheme.primary),
-              onPressed: _busy ? null : _save,
-              icon: const Icon(Icons.save),
-              label: Text(tr('Save')),
+  Widget build(BuildContext context) => GradPage(
+        title: widget.title,
+        bottom: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: GradButton(tr('Save'), icon: Icons.check_rounded, busy: _busy, onPressed: _busy ? null : _save),
+              ),
             ),
           ),
-        ]),
+        ),
         body: Form(
           key: _key,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                for (final f in widget.fields(context)) Padding(padding: const EdgeInsets.only(bottom: 12), child: f),
+              child: ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 16), children: [
+                Raised(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final f in widget.fields(context)) Padding(padding: const EdgeInsets.only(bottom: 14), child: f),
+                  ]),
+                ),
               ]),
             ),
           ),
