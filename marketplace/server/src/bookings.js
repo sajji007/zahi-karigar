@@ -1,5 +1,5 @@
 // Booking requests between customers and karigars: rate agreement, messages, reviews, complaints.
-import { HttpError, bad, json, notFound, forbidden, readJson, str, text, int, rupeesToMinor, uuid, nowIso, audit, getSetting, page } from './util.js';
+import { HttpError, bad, json, notFound, forbidden, readJson, str, text, int, rupeesToMinor, uuid, nowIso, audit, getSetting, page, feePlan, commissionFor } from './util.js';
 import { requireUser } from './auth.js';
 
 export const OPEN = ['requested', 'quoted', 'confirmed', 'in_progress'];
@@ -201,10 +201,12 @@ export async function bookingAction(env, request, id, user) {
       break;
     case 'complete': {
       amount = b.amount === undefined || b.amount === null || b.amount === '' ? r.agreed_minor : rupeesToMinor(b.amount, 'amount', { max: 1_000_000 });
-      const bp = Number(await getSetting(env, 'commission_bp', '0')) || 0;
+      const plan = await feePlan(env);
+      const kp = await env.DB.prepare('SELECT jobs_done FROM karigar_profiles WHERE user_id = ?').bind(r.karigar_id).first();
+      const fee = commissionFor(plan, amount, kp ? kp.jobs_done : 0);
       set.final_minor = amount;
-      set.commission_bp = bp;
-      set.commission_minor = Math.round((amount * bp) / 10000);
+      set.commission_bp = fee.bp;
+      set.commission_minor = fee.minor;
       set.completed_at = now;
       break;
     }

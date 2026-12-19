@@ -40,6 +40,60 @@ IconData categoryIcon(String? id) => switch (id) {
       _ => Icons.handyman_rounded,
     };
 
+/// Goes up when the customer logs in or out anywhere in the customer app.
+final customerLogin = ValueNotifier<int>(0);
+
+/// Opens sign up (or log in) as a page. True when the customer is now logged in.
+Future<bool> askCustomerAccount(BuildContext context, {bool signUp = true}) async {
+  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (c) => CustomerAuthScreen(pushed: true, startSignUp: signUp, onDone: () => Navigator.of(c).pop(true))));
+  if (ok == true) customerLogin.value++;
+  return ok == true;
+}
+
+/// Words people type for each service, in English, Roman Urdu and Urdu.
+const _serviceWords = <String, List<String>>{
+  'cat-ac-technician': ['ac', 'a.c', 'air condition', 'aircon', 'cooling', 'thanda', 'gas', 'split', 'inverter ac', 'اے سی', 'ٹھنڈا', 'گیس'],
+  'cat-electrician': ['bijli', 'wiring', 'wire', 'switch', 'board', 'light', 'bulb', 'fan', 'pankha', 'ups', 'short', 'current',
+      'electric', 'بجلی', 'وائرنگ', 'پنکھا', 'سوئچ', 'لائٹ', 'یو پی ایس'],
+  'cat-plumber': ['nal', 'tap', 'pipe', 'leak', 'paani', 'pani', 'water tank', 'motor', 'geyser', 'gizer', 'washroom', 'flush',
+      'sink', 'drain', 'gutter', 'نل', 'پائپ', 'پانی', 'گیزر', 'لیک'],
+  'cat-refrigerator-technician': ['fridge', 'freezer', 'refrigerator', 'deep freezer', 'فریج', 'فریزر'],
+  'cat-solar-technician': ['solar', 'panel', 'battery', 'سولر', 'پینل'],
+  'cat-auto-mechanic': ['car', 'gaari', 'gari', 'engine', 'gaadi', 'گاڑی', 'کار'],
+  'cat-motorcycle-mechanic': ['bike', 'motorcycle', 'motor cycle', 'cd70', 'honda', 'puncture', 'بائیک', 'موٹر سائیکل'],
+  'cat-carpenter': ['wood', 'door', 'darwaza', 'furniture', 'almari', 'cupboard', 'lakri', 'carpenter', 'دروازہ', 'فرنیچر', 'لکڑی', 'الماری'],
+  'cat-painter': ['paint', 'rang', 'colour', 'color', 'polish', 'رنگ', 'پینٹ'],
+  'cat-welder': ['weld', 'welding', 'gate', 'grill', 'jangla', 'ویلڈنگ', 'گیٹ', 'جنگلا'],
+  'cat-mobile-repair': ['mobile', 'phone', 'screen', 'charging', 'موبائل', 'فون'],
+  'cat-computer-repair': ['computer', 'laptop', 'pc', 'printer', 'کمپیوٹر', 'لیپ ٹاپ'],
+  'cat-cctv-technician': ['cctv', 'camera', 'dvr', 'کیمرہ'],
+  'cat-home-appliance-repair': ['washing machine', 'machine', 'oven', 'microwave', 'iron', 'istri', 'blender', 'juicer', 'مشین', 'استری'],
+  'cat-generator-repair': ['generator', 'genset', 'جنریٹر'],
+  'cat-cleaning-services': ['clean', 'safai', 'cleaning', 'صفائی'],
+  'cat-tailoring-services': ['tailor', 'darzi', 'silai', 'stitch', 'درزی', 'سلائی'],
+  'cat-water-filtration-services': ['filter', 'ro plant', 'water filter', 'فلٹر'],
+  'cat-construction-services': ['mistri', 'construction', 'cement', 'tiles', 'marble', 'brick', 'مستری', 'ٹائل', 'تعمیر'],
+  'cat-transport-services': ['shifting', 'loader', 'truck', 'transport', 'سامان', 'شفٹنگ'],
+};
+
+/// Guesses the service from words like "AC thanda nahi kar raha" or "نل لیک". Null when nothing fits.
+String? guessService(String text, Iterable<String> categoryIds) {
+  final q = ' ${text.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}.]+', unicode: true), ' ')} ';
+  String? best;
+  var bestLen = 0;
+  for (final id in categoryIds) {
+    for (final w in _serviceWords[id] ?? const <String>[]) {
+      final hit = RegExp(r'^[a-z0-9. ]+$').hasMatch(w) ? q.contains(' $w ') : q.contains(w);
+      if (hit && w.length > bestLen) {
+        best = id;
+        bestLen = w.length;
+      }
+    }
+  }
+  return best;
+}
+
 String nameOf(Map<String, dynamic>? row) => row == null ? '' : trName(row.cast<String, Object?>(), en: 'name_en');
 
 /// The customer app: sign up or log in, then Home, My requests and Account.
@@ -64,10 +118,23 @@ class _CustomerAppState extends State<CustomerApp> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    customerLogin.removeListener(_check);
+    customerLogin.addListener(_check);
+  }
+
+  @override
+  void dispose() {
+    customerLogin.removeListener(_check);
+    super.dispose();
+  }
+
+  /// Customers can look around first. An account is asked for only when they send a request.
+  @override
   Widget build(BuildContext context) {
     if (loggedIn == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (!loggedIn!) return CustomerAuthScreen(onDone: () => setState(() => loggedIn = true));
-    return CustomerShell(onLoggedOut: () => setState(() => loggedIn = false));
+    return CustomerShell(key: ValueKey(loggedIn), loggedIn: loggedIn!, onLoggedOut: () => setState(() => loggedIn = false));
   }
 }
 
@@ -75,13 +142,16 @@ class _CustomerAppState extends State<CustomerApp> {
 
 class CustomerAuthScreen extends StatefulWidget {
   final VoidCallback onDone;
-  const CustomerAuthScreen({super.key, required this.onDone});
+  /// Opened as a page (Back closes it) instead of as the first screen (Back goes to Customer or Karigar).
+  final bool pushed;
+  final bool startSignUp;
+  const CustomerAuthScreen({super.key, required this.onDone, this.pushed = false, this.startSignUp = true});
   @override
   State<CustomerAuthScreen> createState() => _CustomerAuthScreenState();
 }
 
 class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
-  bool signUp = true;
+  late bool signUp = widget.startSignUp;
   bool busy = false;
   final form = GlobalKey<FormState>();
   final name = TextEditingController(), email = TextEditingController(), phone = TextEditingController(),
@@ -112,7 +182,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
             Row(children: [
               IconButton(
                   tooltip: tr('Back'),
-                  onPressed: () => app.chooseRole(null),
+                  onPressed: () => widget.pushed ? Navigator.of(context).pop(false) : app.chooseRole(null),
                   icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)),
               const Spacer(),
               const LangSwitch(onDark: true),
@@ -123,7 +193,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(signUp ? tr('Create your account') : tr('Welcome back'),
                       style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-                  Text(signUp ? tr('Free. Takes one minute.') : tr('Log in to see your requests'),
+                  Text(signUp ? tr('Free. Only your name, mobile number and a password.') : tr('Log in to see your requests'),
                       style: TextStyle(color: Colors.white.withValues(alpha: .92), fontSize: 14.5)),
                 ]),
               ),
@@ -149,12 +219,12 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                     if (signUp) ...[
                       ZkField(name, tr('Your name'), icon: Icons.person_rounded, autofill: const [AutofillHints.name], validator: req),
                       const SizedBox(height: 14),
-                      ZkField(email, tr('Email'), icon: Icons.mail_rounded, keyboard: TextInputType.emailAddress,
-                          autofill: const [AutofillHints.email],
-                          validator: (v) => (v ?? '').contains('@') ? null : tr('Please enter your email address')),
-                      const SizedBox(height: 14),
                       ZkField(phone, tr('Mobile number'), icon: Icons.phone_iphone_rounded, keyboard: TextInputType.phone,
                           hint: '03xx-xxxxxxx', autofill: const [AutofillHints.telephoneNumber], validator: req),
+                      const SizedBox(height: 14),
+                      ZkField(email, tr('Email (optional)'), icon: Icons.mail_rounded, keyboard: TextInputType.emailAddress,
+                          autofill: const [AutofillHints.email],
+                          validator: (v) => (v ?? '').trim().isEmpty || v!.contains('@') ? null : tr('Email address does not look right')),
                     ] else
                       ZkField(login, tr('Email or mobile number'), icon: Icons.mail_rounded, keyboard: TextInputType.emailAddress,
                           autofill: const [AutofillHints.email], validator: req),
@@ -198,8 +268,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
 // ---------------------------------------------------------------- shell
 
 class CustomerShell extends StatefulWidget {
+  final bool loggedIn;
   final VoidCallback onLoggedOut;
-  const CustomerShell({super.key, required this.onLoggedOut});
+  const CustomerShell({super.key, this.loggedIn = true, required this.onLoggedOut});
   @override
   State<CustomerShell> createState() => _CustomerShellState();
 }
@@ -211,8 +282,8 @@ class _CustomerShellState extends State<CustomerShell> {
     final lang = context.watch<AppState>().lang;
     final pages = [
       CustomerHome(onOpenRequests: () => setState(() => tab = 1)),
-      const MyRequestsScreen(),
-      CustomerAccountScreen(onLoggedOut: widget.onLoggedOut),
+      widget.loggedIn ? const MyRequestsScreen() : const GuestScreen(forRequests: true),
+      widget.loggedIn ? CustomerAccountScreen(onLoggedOut: widget.onLoggedOut) : const GuestScreen(forRequests: false),
     ];
     return Scaffold(
       body: KeyedSubtree(key: ValueKey('$tab-$lang'), child: pages[tab]),
@@ -227,6 +298,63 @@ class _CustomerShellState extends State<CustomerShell> {
         ],
       ),
     );
+  }
+}
+
+/// My requests and Account before the customer has an account.
+class GuestScreen extends StatelessWidget {
+  final bool forRequests;
+  const GuestScreen({super.key, required this.forRequests});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final z = ZkColors.of(context);
+    return ListView(padding: EdgeInsets.zero, children: [
+      GradHeader(
+        colors: customerColors,
+        child: Text(forRequests ? tr('My requests') : tr('Account'),
+            style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800)),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Raised(
+            padding: const EdgeInsets.all(18),
+            child: Column(children: [
+              Tile3D(forRequests ? Icons.receipt_long_rounded : Icons.person_add_alt_1_rounded, ZkColors.tile(forRequests ? 0 : 3), size: 64),
+              const SizedBox(height: 12),
+              Text(forRequests ? tr('Your requests will show here') : tr('Make a free account'),
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(tr('Look around without an account. When you send your first request, we ask only your name, mobile number and a password.'),
+                  textAlign: TextAlign.center, style: TextStyle(color: z.sub)),
+              const SizedBox(height: 16),
+              GradButton(tr('Create account'), icon: Icons.person_add_alt_1_rounded, colors: customerColors,
+                  onPressed: () => askCustomerAccount(context)),
+              const SizedBox(height: 8),
+              TextButton(onPressed: () => askCustomerAccount(context, signUp: false), child: Text(tr('Already have an account? Log in'))),
+            ]),
+          ),
+          if (!forRequests) ...[
+            const SizedBox(height: 14),
+            Raised(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                ListTile(
+                    leading: const Icon(Icons.translate_rounded),
+                    title: Text(tr('Language')),
+                    trailing: Text(app.lang == 'ur' ? 'اردو' : 'English'),
+                    onTap: () => app.setLanguage(app.lang == 'ur' ? 'en' : 'ur')),
+                ListTile(
+                    leading: const Icon(Icons.handyman_rounded),
+                    title: Text(tr('I am a karigar: switch app')),
+                    onTap: () => app.chooseRole(null)),
+              ]),
+            ),
+          ],
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -307,6 +435,19 @@ class _CustomerHomeState extends State<CustomerHome> {
     _load();
   }
 
+  /// Smart search: "AC thanda nahi kar raha" opens AC technicians; other words search names and services.
+  void _searchFor(String text) {
+    final q = text.trim();
+    if (q.isEmpty || meta == null) return;
+    final id = guessService(q, cats.map((c) => c['id'] as String));
+    final cat = id == null ? null : cats.where((c) => c['id'] == id).firstOrNull;
+    if (cat != null) {
+      openPage(context, KarigarListScreen(title: nameOf(cat), category: id, area: area, meta: meta!, problem: q));
+    } else {
+      openPage(context, KarigarListScreen(title: q, query: q, area: area, meta: meta!));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final z = ZkColors.of(context);
@@ -360,11 +501,9 @@ class _CustomerHomeState extends State<CustomerHome> {
               child: TextField(
                 controller: search,
                 textInputAction: TextInputAction.search,
-                onSubmitted: (q) => q.trim().isEmpty
-                    ? null
-                    : openPage(context, KarigarListScreen(title: q.trim(), query: q.trim(), area: area, meta: meta!)),
+                onSubmitted: _searchFor,
                 decoration: InputDecoration(
-                  hintText: tr('Search: AC, fan, wiring, tap...'),
+                  hintText: tr('Write your problem: AC not cooling, tap leaking...'),
                   prefixIcon: const Icon(Icons.search_rounded, color: ZkColors.blue),
                   filled: true,
                   fillColor: z.card,
@@ -511,8 +650,10 @@ class KarigarCard extends StatelessWidget {
 class KarigarListScreen extends StatefulWidget {
   final String title;
   final String? category, query, area;
+  /// What the customer wrote in the search box, so the request form starts with it.
+  final String? problem;
   final Map<String, dynamic> meta;
-  const KarigarListScreen({super.key, required this.title, this.category, this.query, this.area, required this.meta});
+  const KarigarListScreen({super.key, required this.title, this.category, this.query, this.area, this.problem, required this.meta});
   @override
   State<KarigarListScreen> createState() => _KarigarListScreenState();
 }
@@ -522,7 +663,7 @@ class _KarigarListScreenState extends State<KarigarListScreen> {
   @override
   Widget build(BuildContext context) => GradPage(
         title: widget.title,
-        subtitle: tr('Choose a karigar and send a request'),
+        subtitle: widget.problem == null ? tr('Choose a karigar and send a request') : '${tr('For')}: ${widget.problem}',
         body: RefreshIndicator(
           onRefresh: () async => setState(() => token++),
           child: AsyncView<List<Map<String, dynamic>>>(
@@ -537,7 +678,7 @@ class _KarigarListScreenState extends State<KarigarListScreen> {
                     itemCount: list.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (c, i) => KarigarCard(list[i], meta: widget.meta,
-                        onTap: () => openPage(context, KarigarDetailScreen(id: list[i]['id'] as String, meta: widget.meta))),
+                        onTap: () => openPage(context, KarigarDetailScreen(id: list[i]['id'] as String, meta: widget.meta, problem: widget.problem))),
                   ),
           ),
         ),

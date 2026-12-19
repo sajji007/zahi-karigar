@@ -152,8 +152,18 @@ void main() {
         await t.tap(find.text(tr('I am a Customer')));
         await settle(t);
         expect(app.appRole, 'customer');
-        expect(find.text(tr('Create your account')), findsOneWidget);
+        // Customers look around first; an account is asked for only with the first request.
+        expect(find.text('Akram Electric'), findsWidgets);
+        await t.tap(find.text(tr('My requests')).last);
+        await settle(t);
+        expect(find.text(tr('Your requests will show here')), findsOneWidget);
         expect(t.takeException(), isNull);
+        final meta0 = {'categories': [FakeOnline.cat], 'areas': [FakeOnline.area]};
+        await page(t, RequestFormScreen(karigar: Map<String, dynamic>.from(FakeOnline.karigar), meta: meta0, problem: 'fan noise'),
+            lang, 'request form, no account yet');
+        final about = find.text(tr('About you (free account, made with this request)'));
+        await t.scrollUntilVisible(about, 250, scrollable: find.byType(Scrollable).first);
+        expect(about, findsOneWidget);
 
         // Customer signs up; home, requests and account open.
         await t.runAsync(() => s.customerMarket.signUp(name: 'Bilal', email: 'bilal@example.com', phone: '03002223344', password: 'customer-pass-1'));

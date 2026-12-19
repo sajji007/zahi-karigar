@@ -235,7 +235,10 @@ async function saveRef(env, request, user, table, id) {
 }
 
 const SETTING_RULES = {
+  commission_mode: (v) => { if (v !== 'percent' && v !== 'fixed') throw bad('bad_commission_mode', 'Choose percent or fixed'); return v; },
   commission_bp: (v) => String(int(v, 'commission_bp', { max: 3000 })), // up to 30%
+  commission_fixed: (v) => String(rupeesToMinor(v, 'commission_fixed', { max: 5000 })), // rupees in, saved as paisa; up to Rs 5,000 a job
+  free_jobs: (v) => String(int(v, 'free_jobs', { max: 1000 })),
   max_open_bookings: (v) => String(int(v, 'max_open_bookings', { min: 1, max: 50 })),
   request_expiry_hours: (v) => String(int(v, 'request_expiry_hours', { min: 1, max: 720 })),
   support_whatsapp: (v) => (v ? normalizePhone(v) : ''),
@@ -251,7 +254,8 @@ async function putSettings(env, request, user) {
   const stmts = [];
   for (const [k, rule] of Object.entries(SETTING_RULES)) {
     if (b[k] === undefined) continue;
-    stmts.push(env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, rule(b[k])));
+    const key = k === 'commission_fixed' ? 'commission_fixed_minor' : k;
+    stmts.push(env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(key, rule(b[k])));
   }
   if (!stmts.length) throw bad('nothing', 'Nothing to save');
   await env.DB.batch(stmts);

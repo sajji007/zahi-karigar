@@ -44,6 +44,15 @@ export function h(sel, attrs, ...kids) {
   return el;
 }
 
+/** The fee plan in plain words, e.g. "First 10 jobs are free · Commission: 5% of each completed bill". */
+export function feeText(f) {
+  if (!f) return '';
+  const free = f.free_jobs > 0 ? t('First {n} jobs are free', { n: f.free_jobs }) + ' · ' : '';
+  if (f.commission_mode === 'fixed' && f.commission_fixed_minor > 0) return free + t('Commission: {x} per completed job', { x: money(f.commission_fixed_minor) });
+  if (f.commission_mode !== 'fixed' && f.commission_bp > 0) return free + t('Commission: {x}% of each completed bill', { x: f.commission_bp / 100 });
+  return t('No commission. Zahi Karigar is free for now.');
+}
+
 export const money = (minor) => minor == null ? '—' : 'Rs ' + (minor / 100).toLocaleString('en-PK', { maximumFractionDigits: 2 });
 export const when = (iso) => iso ? new Date(iso).toLocaleString(store.lang === 'ur' ? 'ur-PK' : 'en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' }) : '';
 export const stars = (n) => n == null ? t('New') : '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n)) + ' ' + n;

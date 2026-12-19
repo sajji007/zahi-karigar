@@ -17,7 +17,8 @@ String _rs(Object? minor) => minor == null ? '-' : Money.format((minor as num).t
 class KarigarDetailScreen extends StatelessWidget {
   final String id;
   final Map<String, dynamic> meta;
-  const KarigarDetailScreen({super.key, required this.id, required this.meta});
+  final String? problem;
+  const KarigarDetailScreen({super.key, required this.id, required this.meta, this.problem});
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +158,7 @@ class KarigarDetailScreen extends StatelessWidget {
                     Expanded(
                       child: GradButton(tr('Send request'), icon: Icons.send_rounded,
                           onPressed: k['available'] == true
-                              ? () => openPage(context, RequestFormScreen(karigar: k, meta: meta))
+                              ? () => openPage(context, RequestFormScreen(karigar: k, meta: meta, problem: problem))
                               : null),
                     ),
                   ]),
@@ -176,7 +177,8 @@ class KarigarDetailScreen extends StatelessWidget {
 class RequestFormScreen extends StatefulWidget {
   final Map<String, dynamic> karigar;
   final Map<String, dynamic> meta;
-  const RequestFormScreen({super.key, required this.karigar, required this.meta});
+  final String? problem;
+  const RequestFormScreen({super.key, required this.karigar, required this.meta, this.problem});
   @override
   State<RequestFormScreen> createState() => _RequestFormScreenState();
 }
@@ -188,6 +190,9 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
   String? category, area;
   String whenChoice = 'Today';
   bool busy = false;
+  /// Null while checking. When false, the form also asks name, mobile number and a password.
+  bool? loggedIn;
+  final nameC = TextEditingController(), phoneC = TextEditingController(), passC = TextEditingController();
 
   late final cats = [
     for (final x in (widget.meta['categories'] as List? ?? const []))
@@ -203,6 +208,13 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
     super.initState();
     if (cats.length == 1) category = cats.first['id'] as String;
     if (areas.length == 1) area = areas.first['id'] as String;
+    if (widget.problem != null) {
+      problem.text = widget.problem!;
+      category ??= guessService(widget.problem!, cats.map((c) => c['id'] as String));
+    }
+    cust(context).isLoggedIn().then((v) {
+      if (mounted) setState(() => loggedIn = v);
+    });
     cust(context).savedArea().then((a) {
       if (mounted && a != null && areas.any((x) => x['id'] == a)) setState(() => area = a);
     });
@@ -216,7 +228,19 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
     }
     setState(() => busy = true);
     final time = whenChoice == 'Other' ? when.text : tr(whenChoice);
-    final b = await guard(context, () => cust(context).sendRequest(
+    final c = cust(context);
+    if (loggedIn == false) {
+      // One step: make the free account and send the request together.
+      final u = await guard(context, () => c.signUp(name: nameC.text, phone: phoneC.text, password: passC.text));
+      if (!mounted) return;
+      if (u == null) {
+        setState(() => busy = false);
+        return;
+      }
+      loggedIn = true;
+      customerLogin.value++;
+    }
+    final b = await guard(context, () => c.sendRequest(
         karigarId: widget.karigar['id'] as String, categoryId: category!, areaId: area!, address: address.text,
         problem: problem.text, preferredTime: time, offerRupees: offer.text));
     if (!mounted) return;
@@ -283,8 +307,42 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
               const SizedBox(height: 8),
               Text(tr('The karigar can accept your offer or send their own rate. Nothing is final until you both agree.'),
                   style: TextStyle(color: z.sub, fontSize: 13)),
+              if (loggedIn == false) ...[
+                const SizedBox(height: 18),
+                Raised(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Tile3D(Icons.person_add_alt_1_rounded, ZkColors.tile(3), size: 40),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(tr('About you (free account, made with this request)'), style: const TextStyle(fontWeight: FontWeight.w800))),
+                    ]),
+                    const SizedBox(height: 12),
+                    ZkField(nameC, tr('Your name'), icon: Icons.person_rounded,
+                        validator: (v) => (v ?? '').trim().length < 2 ? tr('Required') : null),
+                    const SizedBox(height: 12),
+                    ZkField(phoneC, tr('Mobile number'), icon: Icons.phone_iphone_rounded, keyboard: TextInputType.phone, hint: '03xx-xxxxxxx',
+                        validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null),
+                    const SizedBox(height: 12),
+                    ZkPasswordField(passC, tr('Password (at least 8 characters)'),
+                        validator: (v) => (v ?? '').length < 8 ? tr('Password must be at least 8 characters') : null),
+                    const SizedBox(height: 6),
+                    Text(tr('Your number is shown to the karigar only after you both agree on the rate.'),
+                        style: TextStyle(color: z.sub, fontSize: 12.5)),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: () async {
+                          if (await askCustomerAccount(context, signUp: false) && mounted) setState(() => loggedIn = true);
+                        },
+                        child: Text(tr('Already have an account? Log in')),
+                      ),
+                    ),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 22),
-              GradButton(tr('Send request'), icon: Icons.send_rounded, busy: busy, onPressed: _send),
+              GradButton(tr('Send request'), icon: Icons.send_rounded, busy: busy, onPressed: loggedIn == null ? null : _send),
             ]),
           ),
         ),
@@ -446,7 +504,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   }
 
   Future<void> _complain(String id) async {
-    final t = await askText(context, tr('Report a problem'), hint: tr('What went wrong?'), maxLines: 4);
+    final t = await askComplaint(context);
     if (t == null || !mounted) return;
     await guard(context, () => cust(context).complain(id, t), success: tr('Sent to the Zahi Karigar team'));
   }
@@ -602,6 +660,11 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                   if (msgs.isEmpty) Text(tr('No messages yet.'), style: TextStyle(color: z.sub)),
                   if (open) ...[
                     const SizedBox(height: 8),
+                    QuickReplies(customerQuickReplies, onPick: (t) {
+                      msg.text = t;
+                      _send(b['id'] as String);
+                    }),
+                    const SizedBox(height: 8),
                     Row(children: [
                       Expanded(
                         child: TextField(
@@ -644,12 +707,12 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                   ],
                   if (!['requested'].contains(b['status'])) ...[
                     const SizedBox(height: 16),
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: () => _complain(b['id'] as String),
-                        icon: const Icon(Icons.flag_rounded),
-                        label: Text(tr('Report a problem')),
-                      ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: ZkColors.red, side: const BorderSide(color: ZkColors.red),
+                          minimumSize: const Size.fromHeight(48)),
+                      onPressed: () => _complain(b['id'] as String),
+                      icon: const Icon(Icons.flag_rounded),
+                      label: Text(tr('Complaint: tell the Zahi Karigar team')),
                     ),
                   ],
                 ]),

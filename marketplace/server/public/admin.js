@@ -1,5 +1,5 @@
 // Admin panel for Zahi Tech: approve karigars, handle complaints, commission, lists and settings.
-import { h, t, nm, money, when, stars, store, makeApi, applyLang, langToggle, router, busy, toast, field, input, select,
+import { h, t, nm, money, feeText, when, stars, store, makeApi, applyLang, langToggle, router, busy, toast, field, input, select,
   formData, statusBadge, STATUS, localPhone, waLink } from './common.js';
 
 const api = makeApi('admin');
@@ -176,7 +176,7 @@ async function dues() {
   const r = await api('GET', '/admin/dues');
   const s = (await api('GET', '/admin/settings')).settings;
   shell('dues',
-    h('p', t('Commission rate') + ': ' + (Number(s.commission_bp) / 100) + '% · ', h('a', { href: '#/settings' }, t('Change'))),
+    h('p', feeText({ commission_mode: s.commission_mode, commission_bp: Number(s.commission_bp) || 0, commission_fixed_minor: Number(s.commission_fixed_minor) || 0, free_jobs: Number(s.free_jobs) || 0 }) + ' · ', h('a', { href: '#/settings' }, t('Change'))),
     h('p.muted', t('Customers pay the karigar in cash. The karigar owes Zahi Karigar the commission. Record it here when they pay you.')),
     r.dues.length ? h('table', h('thead', h('tr', [t('Karigar'), t('Jobs'), t('Commission'), t('Paid'), t('Due'), ''].map((x) => h('th', x)))),
       h('tbody', r.dues.map((d) => {
@@ -259,11 +259,16 @@ async function settings() {
     e.preventDefault();
     const d = formData(e.target);
     await busy(e.submitter, async () => {
-      await api('PUT', '/admin/settings', { commission_bp: Math.round(Number(d.commission_pct || 0) * 100), max_open_bookings: d.max_open_bookings, request_expiry_hours: d.request_expiry_hours, support_whatsapp: d.support_whatsapp });
+      await api('PUT', '/admin/settings', { commission_mode: d.commission_mode, commission_bp: Math.round(Number(d.commission_pct || 0) * 100), commission_fixed: d.commission_fixed || '0', free_jobs: d.free_jobs || '0', max_open_bookings: d.max_open_bookings, request_expiry_hours: d.request_expiry_hours, support_whatsapp: d.support_whatsapp });
       META = null; toast(t('Saved'));
     });
   } }, h('h2', t('Settings')),
+  h('h3', t('Fee and commission')),
+  field(t('How commission is counted'), select('commission_mode', [['percent', t('Percent of the bill')], ['fixed', t('Fixed rupees per job')]], s.commission_mode || 'percent')),
   field(t('Commission % on completed work'), input('commission_pct', { type: 'number', min: '0', max: '30', step: '0.5', value: Number(s.commission_bp) / 100 }), t('0 means free. Applies to work completed after you change it.')),
+  field(t('Fixed commission per job (Rs)'), input('commission_fixed', { type: 'number', min: '0', max: '5000', step: '1', value: Number(s.commission_fixed_minor || 0) / 100 }), t('Used only when "Fixed rupees per job" is chosen. Never more than the bill.')),
+  field(t('First jobs free for each karigar'), input('free_jobs', { type: 'number', min: '0', max: '1000', step: '1', value: s.free_jobs || '0' }), t('No commission on a karigar\'s first jobs, so new karigars can start for free.')),
+  h('h3', t('Requests')),
   field(t('Most open requests per customer'), input('max_open_bookings', { type: 'number', min: '1', max: '50', value: s.max_open_bookings })),
   field(t('Unanswered requests close after (hours)'), input('request_expiry_hours', { type: 'number', min: '1', max: '720', value: s.request_expiry_hours })),
   field(t('Help WhatsApp number shown to customers'), input('support_whatsapp', { type: 'tel', value: s.support_whatsapp ? localPhone(s.support_whatsapp) : '' })),

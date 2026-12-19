@@ -133,6 +133,26 @@ export async function getSetting(env, key, fallback) {
   return r ? r.value : fallback;
 }
 
+/** The marketplace's fee plan, as the admin set it. Everything is 0 (free) until the owner chooses. */
+export async function feePlan(env) {
+  const r = await env.DB.prepare(
+    "SELECT key, value FROM settings WHERE key IN ('commission_mode', 'commission_bp', 'commission_fixed_minor', 'free_jobs')").all();
+  const s = Object.fromEntries(r.results.map((x) => [x.key, x.value]));
+  return {
+    commission_mode: s.commission_mode === 'fixed' ? 'fixed' : 'percent',
+    commission_bp: Number(s.commission_bp) || 0,
+    commission_fixed_minor: Number(s.commission_fixed_minor) || 0,
+    free_jobs: Number(s.free_jobs) || 0,
+  };
+}
+
+/** Commission on one completed job. [jobsBefore] is how many jobs the karigar finished before this one. */
+export function commissionFor(plan, amountMinor, jobsBefore) {
+  if (jobsBefore < plan.free_jobs) return { bp: 0, minor: 0 };
+  if (plan.commission_mode === 'fixed') return { bp: 0, minor: Math.min(plan.commission_fixed_minor, Math.max(0, amountMinor)) };
+  return { bp: plan.commission_bp, minor: Math.round((amountMinor * plan.commission_bp) / 10000) };
+}
+
 export const page = (url) => {
   const p = Math.max(1, Math.min(1000, Number(url.searchParams.get('page')) || 1));
   const size = Math.max(1, Math.min(50, Number(url.searchParams.get('size')) || 20));

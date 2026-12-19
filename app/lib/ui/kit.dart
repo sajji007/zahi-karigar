@@ -2,6 +2,7 @@
 // buttons and headers, floating white cards, rounded fields and the bottom bar.
 import 'package:material_ui/material_ui.dart';
 
+import '../core/money.dart';
 import '../l10n/strings.dart';
 import 'theme.dart';
 
@@ -571,3 +572,123 @@ class ZkBottomNav extends StatelessWidget {
       'expired' => (tr('Expired'), const Color(0xFF7A8099)),
       _ => (s ?? '-', const Color(0xFF7A8099)),
     };
+
+// ---------------------------------------------------------------- quick messages and complaints
+
+/// Ready messages a customer can send with one tap.
+const customerQuickReplies = ['When will you come?', 'I am at home now', 'Please call me', 'Please send your rate', 'Thank you'];
+
+/// Ready messages a karigar can send with one tap.
+const karigarQuickReplies = ['I am on my way', 'I can come today', 'Please share the exact address', 'The work is done', 'Thank you'];
+
+/// One-tap message buttons above the chat box. [onPick] gets the text in the app's language.
+class QuickReplies extends StatelessWidget {
+  final List<String> texts;
+  final ValueChanged<String> onPick;
+  const QuickReplies(this.texts, {super.key, required this.onPick});
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final t in texts)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ActionChip(
+                avatar: const Icon(Icons.bolt_rounded, size: 18, color: ZkColors.orange),
+                label: Text(tr(t)),
+                onPressed: () => onPick(tr(t)),
+              ),
+            ),
+        ]),
+      );
+}
+
+/// Reasons a customer can pick for a complaint.
+const complaintReasons = [
+  'The karigar did not come',
+  'Asked for more money than agreed',
+  'The work was not done properly',
+  'Rude behaviour',
+  'Something else',
+];
+
+/// Asks for a complaint: one tap on a reason, and a few words if they want. Null when cancelled.
+Future<String?> askComplaint(BuildContext context) {
+  String? reason;
+  final more = TextEditingController();
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => Padding(
+        padding: EdgeInsets.fromLTRB(18, 8, 18, 18 + MediaQuery.viewInsetsOf(c).bottom),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Tile3D(Icons.flag_rounded, ZkColors.tile(4), size: 44),
+              const SizedBox(width: 12),
+              Expanded(child: Text(tr('What went wrong?'), style: Theme.of(c).textTheme.titleMedium)),
+            ]),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final r in complaintReasons) ChoiceBox(tr(r), selected: reason == r, onTap: () => set(() => reason = r)),
+            ]),
+            const SizedBox(height: 12),
+            TextField(
+              controller: more,
+              maxLines: 3,
+              decoration: InputDecoration(hintText: tr('A few words (optional)'), prefixIcon: const Icon(Icons.edit_note_rounded)),
+            ),
+            const SizedBox(height: 8),
+            Text(tr('Only the Zahi Karigar team reads this. They will look into it.'), style: TextStyle(color: ZkColors.of(c).sub, fontSize: 12.5)),
+            const SizedBox(height: 14),
+            GradButton(tr('Send complaint'), icon: Icons.send_rounded, onPressed: () {
+              if (reason == null && more.text.trim().length < 5) return;
+              final text = [if (reason != null) tr(reason!), if (more.text.trim().isNotEmpty) more.text.trim()].join(': ');
+              Navigator.pop(c, text);
+            }),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- fee plan
+
+/// The marketplace fee plan in plain words, from the server's `fees`.
+String feePlanText(Map? f) {
+  if (f == null) return '';
+  final freeJobs = (f['free_jobs'] as num?)?.toInt() ?? 0;
+  final bp = (f['commission_bp'] as num?)?.toInt() ?? 0;
+  final fixed = (f['commission_fixed_minor'] as num?)?.toInt() ?? 0;
+  final fixedMode = f['commission_mode'] == 'fixed';
+  final free = freeJobs > 0 ? '${tr('First {n} jobs are free').replaceAll('{n}', '$freeJobs')}. ' : '';
+  if (fixedMode && fixed > 0) return '$free${tr('After that, {x} per completed job.').replaceAll('{x}', Money.format(fixed))}';
+  if (!fixedMode && bp > 0) {
+    final pct = bp % 100 == 0 ? '${bp ~/ 100}' : (bp / 100).toStringAsFixed(1);
+    return '$free${tr('After that, {x}% of each completed bill.').replaceAll('{x}', pct)}';
+  }
+  return tr('Joining is free and there is no commission right now.');
+}
+
+/// A card that shows the fee plan, so a karigar knows the cost before joining.
+class FeePlanCard extends StatelessWidget {
+  final Map? fees;
+  const FeePlanCard(this.fees, {super.key});
+  @override
+  Widget build(BuildContext context) => Raised(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Tile3D(Icons.payments_rounded, ZkColors.tile(2), size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Zahi Karigar fee'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(feePlanText(fees), style: TextStyle(color: ZkColors.of(context).sub)),
+            ]),
+          ),
+        ]),
+      );
+}

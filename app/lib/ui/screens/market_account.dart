@@ -156,6 +156,7 @@ class _KarigarSignupPageState extends State<KarigarSignupPage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 28), children: [
+                  FeePlanCard(meta['fees'] as Map?),
                   SectionTitle(tr('About you')),
                   Raised(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

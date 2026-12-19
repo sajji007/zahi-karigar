@@ -1,5 +1,5 @@
 // Karigar portal: register, get approved, answer requests, agree rates.
-import { h, t, nm, money, stars, store, makeApi, applyLang, langToggle, router, busy, toast, field, input, textarea,
+import { h, t, nm, money, feeText, stars, store, makeApi, applyLang, langToggle, router, busy, toast, field, input, textarea,
   formData, bookingView, bookingRow, registerSW, setTitle, startAlerts, alertsCard, areaRequestCard } from './common.js';
 
 const api = makeApi('karigar');
@@ -107,6 +107,7 @@ async function dashboard(qs) {
       h('div.between', h('h1', p.business_name || user.name), p.verified ? h('span.badge.ok', '✓ ' + t('Verified')) : null),
       h('p', stars(p.rating), ' · ', t('{n} jobs', { n: p.jobs_done })),
       h('label.switch', avail, ' ', t('Taking new work')),
+      h('p.muted', feeText((await meta()).fees)),
       p.commission_due_minor > 0 ? h('p.warn', t('Commission due to Zahi Karigar') + ': ' + money(p.commission_due_minor)) : null,
       alertsCard('Turn on alerts for new requests'),
     ),

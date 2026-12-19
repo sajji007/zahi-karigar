@@ -519,3 +519,43 @@ describe('new areas', () => {
     assert.equal((await call('GET', '/api/admin/area-requests', undefined, c.token)).status, 403);
   });
 });
+
+describe('fee plan and smart search', () => {
+  const req = (k) => ({ karigar_id: k.user.id, category_id: ELEC, area_id: KPT, address: 'House 1', problem: 'Wiring', offer: '1000' });
+  async function finishJob(k, c, amount) {
+    const b = (await call('POST', '/api/bookings', req(k), c.token)).body.booking;
+    await call('POST', `/api/bookings/${b.id}/action`, { action: 'accept' }, k.token);
+    await call('POST', `/api/bookings/${b.id}/action`, { action: 'start' }, k.token);
+    return (await call('POST', `/api/bookings/${b.id}/action`, { action: 'complete', amount }, k.token)).body.booking;
+  }
+
+  test('free first jobs, then a fixed amount per job; meta shows the plan', async () => {
+    const adm = await admin();
+    const k = await approved(adm, '03011111111');
+    const c = await customer();
+    assert.deepEqual((await call('GET', '/api/meta')).body.fees,
+      { commission_mode: 'percent', commission_bp: 0, commission_fixed_minor: 0, free_jobs: 0 }, 'free until the owner chooses');
+    assert.equal((await call('PUT', '/api/admin/settings', { commission_mode: 'monthly' }, adm)).body.error, 'bad_commission_mode');
+    const s = await call('PUT', '/api/admin/settings', { commission_mode: 'fixed', commission_fixed: '100', free_jobs: 1 }, adm);
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.equal(s.body.settings.commission_fixed_minor, '10000');
+    assert.deepEqual((await call('GET', '/api/meta')).body.fees,
+      { commission_mode: 'fixed', commission_bp: 0, commission_fixed_minor: 10000, free_jobs: 1 });
+    assert.equal((await finishJob(k, c, '1000')).commission_minor, 0, 'first job is free');
+    assert.equal((await finishJob(k, c, '1000')).commission_minor, 10000, 'then Rs 100');
+    assert.equal((await finishJob(k, c, '50')).commission_minor, 5000, 'never more than the bill');
+    await call('PUT', '/api/admin/settings', { commission_mode: 'percent', commission_bp: 1000 }, adm);
+    assert.equal((await finishJob(k, c, '1000')).commission_minor, 10000, '10% of Rs 1,000');
+  });
+
+  test('search finds karigars by the name of their service, in English or Urdu', async () => {
+    const adm = await admin();
+    const k = await approved(adm, '03011111111', { bio: 'Kaam acha' });
+    const en = await call('GET', '/api/karigars?q=electric');
+    assert.ok(en.body.karigars.some((x) => x.id === k.user.id));
+    const cat = (await call('GET', '/api/meta')).body.categories.find((x) => x.id === ELEC);
+    const ur = await call('GET', '/api/karigars?q=' + encodeURIComponent(cat.name_ur));
+    assert.ok(ur.body.karigars.some((x) => x.id === k.user.id));
+    assert.equal((await call('GET', '/api/karigars?q=plumber')).body.karigars.length, 0);
+  });
+});

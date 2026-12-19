@@ -54,6 +54,16 @@ end-to-end test passed against the local server. Earlier run: 61 automated tests
 - Tests: `test/new_ui_test.dart` (3 screen sizes × EN/UR), `test/online_e2e_test.dart` (run with ZK_E2E_URL).
 - Still needs the owner: GitHub secrets + run Deploy marketplace, licence key, Android keystore, real-device tests.
 
+## 2026-12-19: version 1.3.0, simpler for customers and karigars, fee plan
+- Customers look around without an account; the request form makes the free account (name, mobile, password; email optional).
+- Smart search: "AC thanda nahi" or "نل لیک" opens the right service (`guessService` in customer_app.dart); server search
+  also matches service names in English and Urdu.
+- One-tap messages for customers and karigars (`QuickReplies` in kit.dart); complaint with ready reasons (`askComplaint`).
+- Fee plan (admin Settings): percent or fixed rupees per job, and first N jobs free. All 0 (free) until the owner picks.
+  Shown to karigars on sign-up, Online orders and the web portal. `feePlan`/`commissionFor` in server util.js.
+- Repo was made public by the owner on 2026-12-19; checked: no keys, passwords or tokens in it.
+- Tests: server 52, app all pass (new: test/smart_test.dart). Not tried on a real phone yet. Server still not live.
+
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.
 2. Create the licence signing key in the generator; back it up to USB; use its public key in builds.

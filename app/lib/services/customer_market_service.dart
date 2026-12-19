@@ -43,12 +43,14 @@ class CustomerMarketService {
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email.trim())) throw ValidationException('Email address does not look right');
   }
 
-  Future<Map<String, dynamic>> signUp({required String name, required String email, required String phone, required String password}) async {
+  /// Email is optional for customers: name, mobile number and a password are enough.
+  Future<Map<String, dynamic>> signUp({required String name, String email = '', required String phone, required String password}) async {
     if (name.trim().length < 2) throw ValidationException('Please write your name');
-    _checkEmail(email);
+    if (email.trim().isNotEmpty) _checkEmail(email);
+    if (phone.trim().isEmpty) throw ValidationException('Please write your mobile number');
     if (password.length < 8) throw ValidationException('Password must be at least 8 characters');
     final r = await _call('POST', '/auth/register', auth: false, body: {
-      'role': 'customer', 'name': name.trim(), 'email': email.trim(), 'phone': phone.trim(), 'password': password,
+      'role': 'customer', 'name': name.trim(), if (email.trim().isNotEmpty) 'email': email.trim(), 'phone': phone.trim(), 'password': password,
     });
     return _save(r);
   }

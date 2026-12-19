@@ -1,11 +1,11 @@
 // Things anyone can see without logging in.
-import { json, notFound, page, str } from './util.js';
+import { json, notFound, page, str, feePlan } from './util.js';
 
 export async function meta(env) {
   const cats = await env.DB.prepare('SELECT id, name_en, name_ur FROM categories WHERE active = 1 ORDER BY sort_order, name_en').all();
   const areas = await env.DB.prepare('SELECT id, city, name_en, name_ur FROM areas WHERE active = 1 ORDER BY city, sort_order, name_en').all();
   const sw = await env.DB.prepare("SELECT value FROM settings WHERE key = 'support_whatsapp'").first();
-  return json({ categories: cats.results, areas: areas.results, support_whatsapp: sw?.value || '', api_version: 1 });
+  return json({ categories: cats.results, areas: areas.results, support_whatsapp: sw?.value || '', fees: await feePlan(env), api_version: 1 });
 }
 
 /** Public card for a karigar. Never includes the phone number. */
@@ -42,8 +42,11 @@ export async function searchKarigars(env, url) {
   if (area) { where.push('EXISTS (SELECT 1 FROM karigar_areas a WHERE a.karigar_id = u.id AND a.area_id = ?)'); args.push(area); }
   if (q) {
     const s = '%' + str(q, 'q', { max: 60 }).replace(/[%_\\]/g, (m) => '\\' + m) + '%';
-    where.push("(u.name LIKE ? ESCAPE '\\' OR k.business_name LIKE ? ESCAPE '\\' OR k.bio LIKE ? ESCAPE '\\')");
-    args.push(s, s, s);
+    // Also match the names of the services the karigar offers, so "AC" or "پلمبر" finds them.
+    where.push(`(u.name LIKE ? ESCAPE '\\' OR k.business_name LIKE ? ESCAPE '\\' OR k.bio LIKE ? ESCAPE '\\'
+      OR EXISTS (SELECT 1 FROM karigar_categories kc JOIN categories c ON c.id = kc.category_id
+        WHERE kc.karigar_id = u.id AND (c.name_en LIKE ? ESCAPE '\\' OR c.name_ur LIKE ? ESCAPE '\\')))`);
+    args.push(s, s, s, s, s);
   }
   const { limit, offset, page: p } = page(url);
   const rows = await env.DB.prepare(

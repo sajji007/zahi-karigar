@@ -129,6 +129,12 @@ class _MarketScreenState extends State<MarketScreen> {
                         }
                       : null,
                 ),
+              FutureBuilder<Map<String, dynamic>>(
+                future: m.meta(),
+                builder: (c, snap) => snap.hasData
+                    ? Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: FeePlanCard(snap.data!['fees'] as Map?))
+                    : const SizedBox.shrink(),
+              ),
               if ((p['commission_due_minor'] as num? ?? 0) > 0)
                 KV(tr('Commission due to Zahi Karigar'), _rs(p['commission_due_minor'])),
               SwitchListTile(
@@ -360,6 +366,10 @@ class _MarketBookingPageState extends State<MarketBookingPage> {
                     ),
                   ),
                 ),
+              if (!['cancelled', 'rejected', 'expired', 'completed'].contains(b['status'])) ...[
+                QuickReplies(karigarQuickReplies, onPick: _send),
+                const SizedBox(height: 4),
+              ],
               if (!['cancelled', 'rejected', 'expired'].contains(b['status']))
                 TextButton.icon(onPressed: _message, icon: const Icon(Icons.send), label: Text(tr('Send a message'))),
             ]),
@@ -399,6 +409,10 @@ class _MarketBookingPageState extends State<MarketBookingPage> {
   Future<void> _message() async {
     final v = await askText(context, tr('Send a message'), maxLines: 3);
     if (v == null) return;
+    await _send(v);
+  }
+
+  Future<void> _send(String v) async {
     if (!mounted) return;
     final r = await guard(context, () async {
       await svc(context).marketplace.sendMessage(widget.id, v);
