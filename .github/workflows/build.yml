@@ -38,6 +38,12 @@ jobs:
       - name: License Generator tests
         working-directory: license_generator
         run: flutter pub get && flutter test
+      # The real app code against a real copy of the online server, on this machine only.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Online service end to end
+        run: bash scripts/test_online.sh
 
   marketplace:
     # Online marketplace server and web pages: tests only. Nothing is deployed.

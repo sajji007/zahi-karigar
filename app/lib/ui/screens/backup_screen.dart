@@ -187,6 +187,29 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _backupAndShare(String dir) async {
     final f = await _backupTo(dir);
     if (f == null || !mounted) return;
+    // The file is useless on another phone without this key, so it is shown right here.
+    if (appOf(context).can(Perm.restore)) {
+      final k = await guard(context, () => svc(context).backup.recoveryKey());
+      if (k == null || !mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Write down this key first')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('The backup file opens only with this key. Write it on paper. Do not send it together with the file.')),
+              const Gap(14),
+              SelectableText(k, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('I wrote it down'))),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
     await guard(context, () => SharePlus.instance.share(ShareParams(files: [XFile(f)], title: p.basename(f))));
   }
 

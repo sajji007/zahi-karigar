@@ -1481,6 +1481,14 @@ const urdu = <String, String>{
   'Low Stock': 'کم اسٹاک',
   'Monthly Sales': 'ماہانہ فروخت',
   'Supplier Outstanding Balances': 'سپلائرز کے بقایا جات',
+  'Bring back my shop from a backup file': 'بیک اپ فائل سے اپنی دکان واپس لائیں',
+  'Choose the .zkbak file you saved on WhatsApp, Drive or USB.': 'واٹس ایپ، ڈرائیو یا USB پر محفوظ کی ہوئی .zkbak فائل چنیں۔',
+  'Your customers, jobs, bills and khata come back': 'آپ کے گاہک، جابز، بل اور کھاتہ واپس آ جائیں گے',
+  'Choose the backup file': 'بیک اپ فائل چنیں',
+  'Save it on this phone first. Its name ends with .zkbak': 'پہلے فائل اس فون میں محفوظ کریں۔ اس کا نام .zkbak پر ختم ہوتا ہے',
+  'Write down this key first': 'پہلے یہ کی لکھ لیں',
+  'The backup file opens only with this key. Write it on paper. Do not send it together with the file.': 'بیک اپ فائل صرف اسی کی سے کھلتی ہے۔ اسے کاغذ پر لکھ لیں۔ اسے فائل کے ساتھ نہ بھیجیں۔',
+  'I wrote it down': 'میں نے لکھ لی',
 };
 
 /// Messages that contain a changing value (a name, an amount, a date).

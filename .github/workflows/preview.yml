@@ -27,6 +27,11 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings > ../out/analyze.txt 2>&1 || true
           ZK_SHOTS=$GITHUB_WORKSPACE/out flutter test test/shots_test.dart > ../out/shots.txt 2>&1 || true
           if [ -z "$(git log -1 --format=%s | grep '\[shots\]')" ]; then flutter test > ../out/tests.txt 2>&1 || true; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Online service end to end
+        run: bash scripts/test_online.sh > out/online.txt 2>&1 || true
       - name: Save pictures
         run: |
           mv out /tmp/out && cd /tmp/out

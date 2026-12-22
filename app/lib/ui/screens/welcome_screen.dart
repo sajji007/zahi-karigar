@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../core/errors.dart';
 import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
+import '../../platform/platform.dart';
+import '../../services/backup_service.dart';
 import '../../services/base.dart';
 import '../app_state.dart';
 import '../cards.dart';
@@ -198,7 +201,7 @@ class WelcomeScreen extends StatelessWidget {
 }
 
 /// Karigar's first step: set up a new shop, or bring back a shop from an
-/// online backup (new phone or computer).
+/// online backup or a backup file (new phone, computer, or a fresh install).
 class KarigarStartScreen extends StatelessWidget {
   final VoidCallback onNewShop;
   const KarigarStartScreen({super.key, required this.onNewShop});
@@ -262,11 +265,106 @@ class KarigarStartScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 option(Icons.cloud_download_rounded, 1, tr('Bring back my shop from online backup'),
                     tr('New phone or computer? Log in with your email.'), () => openPage(context, const CloudRestoreScreen())),
+                const SizedBox(height: 14),
+                option(Icons.folder_zip_rounded, 2, tr('Bring back my shop from a backup file'),
+                    tr('Choose the .zkbak file you saved on WhatsApp, Drive or USB.'), () => openPage(context, const FileRestoreScreen())),
               ]),
             ),
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Fresh install: choose a backup file, type its recovery key, and the shop is back.
+class FileRestoreScreen extends StatefulWidget {
+  /// Picks the file and gives its path; only tests replace it.
+  final Future<String?> Function()? pick;
+  const FileRestoreScreen({super.key, this.pick});
+  @override
+  State<FileRestoreScreen> createState() => _FileRestoreScreenState();
+}
+
+class _FileRestoreScreenState extends State<FileRestoreScreen> {
+  final key = TextEditingController();
+  final form = GlobalKey<FormState>();
+  String? file;
+  Map<String, Object?>? header;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    await guard(context, () async {
+      final path = widget.pick != null
+          ? await widget.pick!()
+          : await pickFileCopy(destDir: p.join((await PlatformInfo.dataDir()).path, 'incoming'));
+      if (path == null) return;
+      Map<String, Object?> h;
+      try {
+        h = BackupService.readHeader(await File(path).readAsBytes());
+      } catch (_) {
+        throw BusinessException('Choose a Zahi Karigar backup file (.zkbak)');
+      }
+      if (mounted) {
+        setState(() {
+          file = path;
+          header = h;
+        });
+      }
+    });
+  }
+
+  Future<void> _restore(AppState app) async {
+    if (!form.currentState!.validate()) return;
+    setState(() => busy = true);
+    await guard(context, () async {
+      await app.restoreOnNewDevice(file!, key.text.trim());
+      await app.chooseRole('karigar');
+    }, success: tr('Shop restored. Please log in.'));
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (app.setupDone) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return GradPage(
+      title: tr('Restore from a backup file'),
+      subtitle: tr('Your customers, jobs, bills and khata come back'),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(padding: const EdgeInsets.all(20), children: [
+            RowCard(
+              leading: SoftIcon(header == null ? Icons.folder_open_rounded : Icons.task_alt_rounded,
+                  color: header == null ? ZkColors.orange : ZkColors.green2),
+              title: Text(header == null ? tr('Choose the backup file') : '${header!['business']}'),
+              subtitle: Text(header == null
+                  ? tr('Save it on this phone first. Its name ends with .zkbak')
+                  : '${tr('Made on')} ${fmtWhen(header!['created_at'] as String?)}'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: busy ? null : _pick,
+            ),
+            if (header != null) ...[
+              const SizedBox(height: 14),
+              Form(
+                key: form,
+                child: ZkField(key, tr('Backup Recovery Key'), icon: Icons.key_rounded, hint: 'XXXXX-XXXXX-XXXXX-XXXXX',
+                    validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null),
+              ),
+              const SizedBox(height: 22),
+              GradButton(tr('Restore this backup'), icon: Icons.restore_rounded, busy: busy, onPressed: () => _restore(app)),
+            ],
+          ]),
+        ),
+      ),
     );
   }
 }
