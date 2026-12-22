@@ -78,7 +78,7 @@ void main() {
       await s.inventory.saveItem(name: 'Fan bearing 6202', purchasePriceMinor: rs(120), salePriceMinor: rs(200), openingQtyMilli: 0);
       final tech = await s.staff.save(name: 'Usman', specialization: 'AC');
       Future<String> job(int c, String eq, String fault, num labour, {String? due, String? at, String type = JobType.visit, String pr = 'normal'}) =>
-          s.jobs.create(JobInput(customerId: people[c], jobType: type, equipmentName: eq, reportedFault: fault, labourMinor: rs(labour),
+          s.jobs.create(JobInput(customerId: people[c], jobType: type, equipmentName: eq, reportedFault: fault, labourMinor: rs(labour), locationText: 'Main Bazaar',
               technicianId: tech, expectedDate: due, scheduledAt: at, priority: pr));
       final j1 = await job(0, 'Split AC', 'Not cooling, gas leak', 3000, due: '2026-12-12', at: '2026-12-12T11:00');
       await s.jobs.issuePart(j1, itemId: item, qtyMilli: 1000);

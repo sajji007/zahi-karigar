@@ -188,7 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   SoftIcon(icon, color: color, size: 38),
                   const SizedBox(width: 12),
                   Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  Text('$n', style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text('$n', style: TextStyle(color: ZkColors.tone(context, color), fontSize: 18, fontWeight: FontWeight.w800)),
                   Icon(Icons.chevron_right_rounded, color: ZkColors.of(context).sub),
                 ]),
               ),
@@ -216,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               radius: 16,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Column(children: [
-                Text('$n', style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w800)),
+                Text('$n', style: TextStyle(color: ZkColors.tone(context, color), fontSize: 20, fontWeight: FontWeight.w800)),
                 FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(label, maxLines: 1, style: TextStyle(color: ZkColors.of(context).sub, fontSize: 12.5))),
@@ -254,7 +254,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 2),
             FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(money(v), style: TextStyle(color: color ?? z.ink, fontSize: 19, fontWeight: FontWeight.w800))),
+                child: Text(money(v), style: TextStyle(color: color == null ? z.ink : ZkColors.tone(context, color), fontSize: 19, fontWeight: FontWeight.w800))),
           ]),
         );
     return [

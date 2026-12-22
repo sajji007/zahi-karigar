@@ -88,7 +88,9 @@ class RoundAction extends StatelessWidget {
   final VoidCallback? onTap;
   const RoundAction(this.icon, this.color, this.tooltip, {super.key, this.onTap});
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) {
+    final color = ZkColors.tone(context, this.color);
+    return Tooltip(
         message: tooltip,
         child: Material(
           color: color.withValues(alpha: .13),
@@ -100,6 +102,7 @@ class RoundAction extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 /// Wide button with an icon above its name: Call, WhatsApp, Map...
@@ -110,7 +113,9 @@ class ContactAction extends StatelessWidget {
   final VoidCallback? onTap;
   const ContactAction(this.icon, this.color, this.label, {super.key, this.onTap});
   @override
-  Widget build(BuildContext context) => Opacity(
+  Widget build(BuildContext context) {
+    final color = ZkColors.tone(context, this.color);
+    return Opacity(
         opacity: onTap == null ? .4 : 1,
         child: Material(
           color: color.withValues(alpha: .12),
@@ -133,6 +138,7 @@ class ContactAction extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class ContactRow extends StatelessWidget {
@@ -155,7 +161,7 @@ class ZkAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   static const _bar = 58.0;
   @override
-  Size get preferredSize => Size.fromHeight(_bar + (bottom?.preferredSize.height ?? 0));
+  Size get preferredSize => Size.fromHeight(_bar + (bottom == null ? 0 : bottom!.preferredSize.height + 6));
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +183,7 @@ class ZkAppBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: bottom == null
           ? null
           : PreferredSize(
-              preferredSize: bottom!.preferredSize,
+              preferredSize: Size.fromHeight(bottom!.preferredSize.height + 6),
               child: Theme(
                 data: t.copyWith(
                   tabBarTheme: t.tabBarTheme.copyWith(
@@ -187,7 +193,7 @@ class ZkAppBar extends StatelessWidget implements PreferredSizeWidget {
                     indicatorSize: TabBarIndicatorSize.label,
                   ),
                 ),
-                child: bottom!,
+                child: Padding(padding: const EdgeInsets.only(bottom: 6, left: 6, right: 6), child: bottom!),
               ),
             ),
     );
@@ -205,12 +211,15 @@ class SoftIcon extends StatelessWidget {
   final double size;
   const SoftIcon(this.icon, {super.key, this.color = ZkColors.orange, this.size = 44});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final color = ZkColors.tone(context, this.color);
+    return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(size * .32)),
         child: Icon(icon, size: size * .52, color: color),
       );
+  }
 }
 
 /// One record in a list: a white card. Takes the same main options as [ListTile].
@@ -319,7 +328,11 @@ class FilterRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final z = ZkColors.of(context);
-    return SingleChildScrollView(
+    return Container(
+      width: double.infinity,
+      alignment: AlignmentDirectional.centerStart,
+      height: 48 + (L10n.isUrdu ? 4 : 0),
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Row(children: [
@@ -349,6 +362,7 @@ class FilterRow<T> extends StatelessWidget {
             ),
           ),
       ]),
+      ),
     );
   }
 }
@@ -362,6 +376,7 @@ class TotalBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final z = ZkColors.of(context);
+    final color = ZkColors.tone(context, this.color);
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -383,8 +398,12 @@ class TotalBanner extends StatelessWidget {
 IconData jobIcon(Map<String, Object?> j) {
   final cat = j['category_name'] as String?;
   if (cat != null) return categoryIcon(serviceKey(cat));
-  final words = '${j['equipment_name'] ?? ''} ${j['service_type'] ?? ''} ${j['reported_fault'] ?? ''}';
-  return categoryIcon(guessService(words, serviceKeys));
+  // The machine says more than the fault: a UPS that is "not charging" is still an electrician's job.
+  for (final words in [j['equipment_name'], j['service_type'], j['reported_fault']]) {
+    final guess = words == null ? null : guessService('$words', serviceKeys);
+    if (guess != null) return categoryIcon(guess);
+  }
+  return categoryIcon(null);
 }
 
 /// 'AC Technician' -> 'cat-ac-technician', the same key the online services use.
@@ -426,9 +445,8 @@ class JobCard extends StatelessWidget {
           child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (due != null) Pill(due.$1, due.$2, icon: Icons.schedule_rounded),
             if (pr == 'urgent' || pr == 'high') Pill(tr(pr == 'urgent' ? 'Urgent' : 'High'), ZkColors.red, icon: Icons.priority_high_rounded),
-            Text('${j['job_no']}', style: TextStyle(color: z.sub, fontSize: 12.5)),
-            if (j['technician_name'] != null)
-              Text('· ${j['technician_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: z.sub, fontSize: 12.5)),
+            Text(['${j['job_no']}', if (j['technician_name'] != null) '${j['technician_name']}'].join(' · '),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: z.sub, fontSize: 12.5)),
           ]),
         ),
         if (hasPhone) ...[

@@ -62,7 +62,7 @@ class _BackupScreenState extends State<BackupScreen> {
       body: AsyncView<Map<String, String?>>(
         reloadToken: token,
         load: _load,
-        builder: (c, v) => ListView(padding: const EdgeInsets.all(12), children: [
+        builder: (c, v) => PageList(children: [
           if (busy) const LinearProgressIndicator(),
           SectionCard(title: tr('Backup now'), children: [
             KV(tr('Backup folder'), v['dir']!),

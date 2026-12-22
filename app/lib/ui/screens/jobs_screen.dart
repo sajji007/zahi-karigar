@@ -289,7 +289,7 @@ class _DateFieldState extends State<_DateField> {
         ),
         if (widget.today != null) ...[
           const Gap(8),
-          Wrap(spacing: 8, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (name, day) in [(tr('Today'), widget.today!), (tr('Tomorrow'), addDays(widget.today!, 1))])
               ChoiceChip(label: Text(name), selected: widget.controller.text == day, onSelected: (_) => _set(day)),
           ]),
@@ -347,7 +347,7 @@ class _JobDetailState extends State<JobDetail> {
               ),
             ],
           ),
-          body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 28), children: [
+          body: PageList(children: [
             _head(j),
             if (canEdit) _nextStep(j),
             SectionCard(

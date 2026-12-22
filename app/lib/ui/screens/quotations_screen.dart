@@ -150,7 +150,7 @@ class _QuotationFormState extends State<_QuotationForm> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(padding: const EdgeInsets.all(12), children: [
+          child: PageList(children: [
             SectionCard(children: [
               dropdown<String>(
                   label: tr('Service category'),
@@ -232,7 +232,7 @@ class _QuotationDetailState extends State<QuotationDetail> {
                 },
               ),
           ]),
-          body: ListView(padding: const EdgeInsets.all(12), children: [
+          body: PageList(children: [
             SectionCard(
               title: q['customer_name'] as String,
               trailing: StatusChip(label(quoteStatusLabels, st), color: statusColor(st)),

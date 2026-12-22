@@ -328,7 +328,7 @@ class _CustomerDetailState extends State<CustomerDetail> {
 
   Widget _details(Map<String, Object?> cust) {
     final s = svc(context);
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return PageList(children: [
       _contact(cust),
       SectionCard(children: [
         KV(tr('Customer ID'), cust['code'] as String),
@@ -400,11 +400,11 @@ class _CustomerDetailState extends State<CustomerDetail> {
         load: () => svc(context).customers.statement(widget.id),
         builder: (c, rows) {
           final bal = rows.isEmpty ? 0 : rows.last['balance_minor'] as int;
-          return ListView(padding: const EdgeInsets.all(12), children: [
+          return PageList(children: [
             SectionCard(children: [
               KV(bal >= 0 ? tr('Customer owes') : tr('Advance with us'), money(bal.abs()), bold: true),
               const Gap(8),
-              Wrap(spacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
                     icon: const Icon(Icons.picture_as_pdf),
                     label: Text(tr('Statement')),

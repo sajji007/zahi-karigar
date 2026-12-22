@@ -284,7 +284,7 @@ class _MarketBookingPageState extends State<MarketBookingPage> {
           final msgs = [for (final x in (b['messages'] as List? ?? const [])) (x as Map).cast<String, dynamic>()];
           final myId = (b['karigar'] as Map?)?['id'];
           final phone = cust['phone'] as String?;
-          return ListView(padding: const EdgeInsets.all(12), children: [
+          return PageList(children: [
             SectionCard(
               title: '${b['booking_no']} · ${_name(b['category'] as Map?)}',
               trailing: StatusChip(tr(marketStatus[b['status']] ?? '${b['status']}')),
@@ -306,7 +306,7 @@ class _MarketBookingPageState extends State<MarketBookingPage> {
               ],
             ),
             if (phone != null)
-              Wrap(spacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
                     onPressed: () => launchUrl(Uri.parse('tel:$phone'), mode: LaunchMode.externalApplication),
                     icon: const Icon(Icons.call), label: Text(tr('Call'))),

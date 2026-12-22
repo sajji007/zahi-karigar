@@ -10,11 +10,25 @@ import 'package:zahi_karigar/ui/shell.dart';
 /// every {placeholder} must survive translation.
 void main() {
   final lit = RegExp(r"""tr\(\s*'((?:\\.|[^'\\])*)'\s*\)""");
+  final lit2 = RegExp(r'''tr\(\s*"((?:\\.|[^"\\])*)"\s*\)''');
+  // Fixed lists of names shown through label() or tr(): filters, statuses, permissions, reports.
+  final maps = RegExp(r"const (?:Map<String, String> )?\w+(?:Filters|Labels|Names) = (?:<String, String>)?\{(.*?)\};", dotAll: true);
+  final values = RegExp(r":\s*'((?:\\.|[^'\\])*)'");
+  const sameInUrdu = {'JazzCash', 'Easypaisa'};
   final found = <String, String>{};
   for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
     for (final m in lit.allMatches(f.readAsStringSync())) {
       final s = m.group(1)!.replaceAll(r"\'", "'");
       if (!s.contains(r'$')) found[s] = f.path;
+    }
+    for (final m in lit2.allMatches(f.readAsStringSync())) {
+      found[m.group(1)!] = f.path;
+    }
+    for (final m in maps.allMatches(f.readAsStringSync())) {
+      for (final v in values.allMatches(m.group(1)!)) {
+        final s = v.group(1)!.replaceAll(r"\'", "'");
+        if (!sameInUrdu.contains(s)) found[s] = f.path;
+      }
     }
   }
 

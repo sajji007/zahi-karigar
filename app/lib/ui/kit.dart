@@ -357,7 +357,9 @@ class Pill extends StatelessWidget {
   final IconData? icon;
   const Pill(this.text, this.color, {super.key, this.icon});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final color = ZkColors.tone(context, this.color);
+    return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -367,6 +369,7 @@ class Pill extends StatelessWidget {
                   style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w800))),
         ]),
       );
+  }
 }
 
 /// Round avatar with initials on a gradient.

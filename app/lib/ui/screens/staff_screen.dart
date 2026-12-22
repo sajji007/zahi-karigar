@@ -204,7 +204,7 @@ class _StaffDetailState extends State<StaffDetail> {
               ),
             ],
           ]),
-          body: ListView(padding: const EdgeInsets.all(12), children: [
+          body: PageList(children: [
             SectionCard(children: [
               KV(tr('Staff ID'), st['code'] as String),
               KV(tr('Mobile'), st['phone'] as String?),
@@ -230,7 +230,7 @@ class _StaffDetailState extends State<StaffDetail> {
             ]),
             _attendance(),
             if (payroll)
-              Wrap(spacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 FilledButton.icon(icon: const Icon(Icons.payments), label: Text(tr('Pay salary')), onPressed: () async {
                   await _paySalary(st, advance);
                   refresh();

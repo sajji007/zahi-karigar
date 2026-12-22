@@ -24,6 +24,9 @@ class ZkColors {
 
   static ZkColors of(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? darkSet : light;
 
+  /// [c] made lighter on dark pages, so coloured text and icons stay readable.
+  static Color tone(BuildContext context, Color c) => of(context).dark ? Color.lerp(c, Colors.white, .32)! : c;
+
   /// Gradients for the 3D icon tiles. Pick one by index so each tile has its own colour.
   static const tiles = <List<Color>>[
     [Color(0xFFFFB347), Color(0xFFFF6A00)], // orange
@@ -67,8 +70,8 @@ class ZkTheme {
       outlineVariant: z.line,
       primaryContainer: dark ? const Color(0xFF4A2A10) : const Color(0xFFFFE9D6),
       onPrimaryContainer: dark ? const Color(0xFFFFD2AE) : const Color(0xFF7A3500),
-      secondaryContainer: dark ? const Color(0xFF4A1A2C) : const Color(0xFFFFE3EC),
-      onSecondaryContainer: dark ? const Color(0xFFFFC2D4) : const Color(0xFF8A0F38),
+      secondaryContainer: dark ? const Color(0xFF3D2A1C) : const Color(0xFFFFEEDF),
+      onSecondaryContainer: dark ? const Color(0xFFFFD2AE) : const Color(0xFF7A3500),
       error: ZkColors.red,
     );
     final base = ThemeData(
@@ -138,7 +141,7 @@ class ZkTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(minimumSize: const Size(64, 52), shape: pill, textStyle: _t(size: 16))),
       outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-              minimumSize: const Size(64, 52), shape: pill, side: BorderSide(color: brand.withValues(alpha: .5), width: 1.4),
+              minimumSize: const Size(64, 48), shape: pill, side: BorderSide(color: brand.withValues(alpha: .5), width: 1.4),
               foregroundColor: brand, textStyle: _t(size: 15))),
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(foregroundColor: brand, textStyle: _t(size: 15))),
@@ -155,7 +158,8 @@ class ZkTheme {
           style: SegmentedButton.styleFrom(
               selectedBackgroundColor: scheme.primaryContainer, selectedForegroundColor: scheme.onPrimaryContainer,
               side: BorderSide(color: z.fieldLine), textStyle: _t(size: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
-      listTileTheme: ListTileThemeData(minVerticalPadding: 10, iconColor: brand, shape: RoundedRectangleBorder(borderRadius: r18)),
+      listTileTheme: ListTileThemeData(
+          minVerticalPadding: 10, iconColor: brand, titleTextStyle: bold.bodyLarge?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600), shape: RoundedRectangleBorder(borderRadius: r18)),
       dialogTheme: DialogThemeData(
           backgroundColor: z.card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
       bottomSheetTheme: BottomSheetThemeData(

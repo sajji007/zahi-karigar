@@ -313,7 +313,7 @@ class _PurchaseFormState extends State<PurchaseForm> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(padding: const EdgeInsets.all(12), children: [
+          child: PageList(children: [
             SectionCard(
               title: tr('Items'),
               trailing: FilledButton.tonalIcon(onPressed: _add, icon: const Icon(Icons.add), label: Text(tr('Add item'))),

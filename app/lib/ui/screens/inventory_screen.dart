@@ -193,7 +193,7 @@ class _ItemDetailState extends State<ItemDetail> {
                 setState(() => token++);
               }),
           ]),
-          body: ListView(padding: const EdgeInsets.all(12), children: [
+          body: PageList(children: [
             SectionCard(children: [
               KV(tr('In stock'), '${Qty.format(it['qty_milli'] as int)} ${it['unit']}', bold: true),
               KV(tr('Minimum stock'), Qty.format(it['min_qty_milli'] as int)),
@@ -205,7 +205,7 @@ class _ItemDetailState extends State<ItemDetail> {
               KV(tr('Warranty (days)'), '${it['warranty_days']}'),
             ]),
             if (app.can(Perm.inventoryAdjust) && !app.readOnly)
-              Wrap(spacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(icon: const Icon(Icons.add), label: Text(tr('Add stock (correction)')), onPressed: () => _adjust(MoveType.adjustIn)),
                 OutlinedButton.icon(icon: const Icon(Icons.remove), label: Text(tr('Remove stock (correction)')), onPressed: () => _adjust(MoveType.adjustOut)),
                 OutlinedButton.icon(icon: const Icon(Icons.broken_image), label: Text(tr('Mark damaged')), onPressed: () => _adjust(MoveType.damaged)),

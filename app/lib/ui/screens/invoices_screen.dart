@@ -198,7 +198,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(padding: const EdgeInsets.all(12), children: [
+          child: PageList(children: [
             if (widget.jobId != null) Text(tr('Lines are taken from the job. Parts already used on the job are not taken from stock again.')),
             LinesEditor(lines: lines, onChanged: () => setState(() {})),
             SectionCard(children: [
@@ -285,7 +285,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
               ],
             ),
           ]),
-          body: ListView(padding: const EdgeInsets.all(12), children: [
+          body: PageList(children: [
             SectionCard(
               title: '${inv['customer_name']}',
               trailing: StatusChip(label(invoiceStatusLabels, status), color: statusColor(status)),

@@ -91,7 +91,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       load: s.accounts.moneyAccountsWithBalance,
       builder: (c, accs) {
         final total = accs.where((a) => a['active'] == 1).fold<int>(0, (x, a) => x + (a['balance_minor'] as int));
-        return ListView(padding: const EdgeInsets.all(12), children: [
+        return PageList(children: [
           TotalBanner(label: tr('Total money available'), value: money(total), icon: Icons.account_balance_wallet_rounded),
           const Gap(),
           for (final a in accs)

@@ -49,7 +49,7 @@ class SettingsScreen extends StatelessWidget {
     final lic = app.license;
     return Scaffold(
       appBar: ZkAppBar(title: Text(tr('Settings'))),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
+      body: PageList(children: [
         SectionCard(title: tr('Language and look'), children: [
           Row(children: [
             Expanded(child: Text(tr('Language'))),
@@ -696,7 +696,7 @@ class _LicensePageState extends State<LicensePage> {
     final lic = app.license;
     return Scaffold(
       appBar: ZkAppBar(title: Text(tr('Licence'))),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
+      body: PageList(children: [
         if (lic != null)
           SectionCard(title: tr('Current status'), children: [
             Text(tr(lic.message), style: TextStyle(color: lic.readOnly ? Colors.red : null, fontWeight: FontWeight.bold)),
@@ -728,7 +728,7 @@ class _LicensePageState extends State<LicensePage> {
           if (!s.license.configured)
             Text(tr('This copy of the app was built without the Zahi Tech licence key, so licence files cannot be checked. Only the trial works.'),
                 style: const TextStyle(color: Colors.orange)),
-          Wrap(spacing: 8, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.icon(icon: const Icon(Icons.file_open), label: Text(tr('Open licence file')), onPressed: _fromFile),
             OutlinedButton.icon(icon: const Icon(Icons.paste), label: Text(tr('Paste licence text')), onPressed: _fromPaste),
           ]),

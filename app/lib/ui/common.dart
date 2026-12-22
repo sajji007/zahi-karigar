@@ -206,6 +206,17 @@ class EmptyState extends StatelessWidget {
       );
 }
 
+/// A scrolling detail page. On wide windows the content stays in a readable column.
+class PageList extends StatelessWidget {
+  final List<Widget> children;
+  const PageList({super.key, required this.children});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (c, box) => ListView(
+            padding: EdgeInsets.symmetric(horizontal: box.maxWidth > 944 ? (box.maxWidth - 920) / 2 : 12, vertical: 12), children: children),
+      );
+}
+
 class SectionCard extends StatelessWidget {
   final String? title;
   final List<Widget> children;
@@ -240,6 +251,7 @@ class KV extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 140, child: Text(k, style: TextStyle(color: ZkColors.of(context).sub, fontSize: 14))),
+          const SizedBox(width: 10),
           Expanded(child: Text(v == null || v!.isEmpty ? '-' : v!, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600))),
         ]),
       );
@@ -368,7 +380,9 @@ class _FormPageState extends State<FormPage> {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            // heightFactor keeps the bar as tall as the button; without it the bar fills the page and hides the fields.
             child: Center(
+              heightFactor: 1,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: GradButton(tr('Save'), icon: Icons.check_rounded, busy: _busy, onPressed: _busy ? null : _save),
