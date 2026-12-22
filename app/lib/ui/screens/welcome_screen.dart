@@ -8,6 +8,7 @@ import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../../services/base.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../theme.dart';
@@ -409,5 +410,6 @@ String fmtWhen(String? iso) {
   if (d == null) return '-';
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  if (L10n.isUrdu) return niceDate(d.toIso8601String().substring(0, 16));
   return '${d.day} ${m[d.month - 1]} ${d.year}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 }
