@@ -1,0 +1,37 @@
+# Design branches (ui-*) only: runs the app tests and saves pictures of the
+# screens on the branch "ui-shots". Nothing is built or published.
+name: Preview
+
+on:
+  push:
+    branches: ["ui-*", "!ui-shots"]
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - name: Check and test
+        working-directory: app
+        run: |
+          mkdir -p ../out
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings > ../out/analyze.txt 2>&1 || true
+          ZK_SHOTS=$GITHUB_WORKSPACE/out flutter test test/shots_test.dart > ../out/shots.txt 2>&1 || true
+          if [ -z "$(git log -1 --format=%s | grep '\[shots\]')" ]; then flutter test > ../out/tests.txt 2>&1 || true; fi
+      - name: Save pictures
+        run: |
+          mv out /tmp/out && cd /tmp/out
+          git init -q -b ui-shots
+          git config user.name preview && git config user.email preview@users.noreply.github.com
+          echo "$GITHUB_SHA" > sha.txt
+          git add -A && git commit -qm "Pictures for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
