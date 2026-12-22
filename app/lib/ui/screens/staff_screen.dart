@@ -7,7 +7,9 @@ import '../../l10n/strings.dart';
 import '../../services/payment_service.dart';
 import '../../services/staff_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
 
 const attendanceLabels = {'present': 'Present', 'absent': 'Absent', 'leave': 'Leave', 'half_day': 'Half day'};
 const commissionLabels = {'none': 'No commission', 'fixed': 'Fixed amount per completed job', 'percent': '% of labour on completed jobs'};
@@ -37,7 +39,7 @@ class _StaffScreenState extends State<StaffScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(title: Text(tr('Staff')), bottom: TabBar(tabs: [Tab(text: tr('Staff')), Tab(text: tr('Performance'))])),
+        appBar: ZkAppBar(title: Text(tr('Staff')), bottom: TabBar(tabs: [Tab(text: tr('Staff')), Tab(text: tr('Performance'))])),
         floatingActionButton: app.can(Perm.staffManage) && !app.readOnly
             ? FloatingActionButton.extended(
                 onPressed: () async {
@@ -53,10 +55,10 @@ class _StaffScreenState extends State<StaffScreen> {
             load: () => s.staff.list(),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No staff yet. Add your technicians and helpers.'), icon: Icons.badge_outlined)
-                : ListView(children: [
+                : ListView(padding: kListPad, children: [
                     for (final r in rows)
-                      ListTile(
-                        leading: CircleAvatar(child: Text((r['name'] as String).characters.first.toUpperCase())),
+                      RowCard(
+                        leading: Initials(r['name'] as String, size: 46),
                         title: Text(r['name'] as String),
                         subtitle: Text('${r['code']} · ${r['specialization'] ?? ''} · ${label(staffStatusLabels, r['status'])}'),
                         trailing: (r['advance_minor'] as int) > 0 && app.can(Perm.payrollManage)
@@ -88,9 +90,9 @@ class _StaffScreenState extends State<StaffScreen> {
               child: AsyncView<List<Map<String, Object?>>>(
                 reloadToken: '$month|$token',
                 load: () => s.staff.performance(monthStart(month), monthEnd(month)),
-                builder: (c, rows) => ListView(children: [
+                builder: (c, rows) => ListView(padding: kListPad, children: [
                   for (final r in rows)
-                    ListTile(
+                    RowCard(
                       title: Text(r['name'] as String),
                       subtitle: Text('${tr('Assigned')} ${r['assigned']} · ${tr('Completed')} ${r['completed']} · '
                           '${tr('Repeat repairs')} ${r['repeat_repairs']}'
@@ -182,9 +184,9 @@ class _StaffDetailState extends State<StaffDetail> {
       load: () async => (await s.staff.get(widget.id), app.can(Perm.payrollManage) ? await s.ledger.staffAdvance(widget.id) : 0),
       builder: (c, d) {
         final (st, advance) = d;
-        if (st == null) return Scaffold(appBar: AppBar(), body: EmptyState(tr('Not found')));
+        if (st == null) return Scaffold(appBar: ZkAppBar(), body: EmptyState(tr('Not found')));
         return Scaffold(
-          appBar: AppBar(title: Text(st['name'] as String), actions: [
+          appBar: ZkAppBar(title: Text(st['name'] as String), actions: [
             if (app.can(Perm.staffManage) && !app.readOnly) ...[
               IconButton(icon: const Icon(Icons.edit), tooltip: tr('Edit'), onPressed: () async {
                 await staffForm(context, existing: st);
@@ -207,7 +209,7 @@ class _StaffDetailState extends State<StaffDetail> {
               KV(tr('Staff ID'), st['code'] as String),
               KV(tr('Mobile'), st['phone'] as String?),
               KV(tr('Skill'), st['specialization'] as String?),
-              KV(tr('Joining date'), st['joining_date'] as String?),
+              kvIf(tr('Joining date'), niceDate(st['joining_date'])),
               KV(tr('Status'), label(staffStatusLabels, st['status'])),
               if (app.can(Perm.payrollManage)) ...[
                 KV(tr('Monthly salary'), money(st['monthly_salary_minor'] as int)),

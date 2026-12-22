@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zahi_karigar/l10n/strings.dart';
 import 'package:zahi_karigar/l10n/urdu.dart';
+import 'package:zahi_karigar/ui/cards.dart';
+import 'package:zahi_karigar/ui/shell.dart';
 
 /// Every English text shown through tr('...') must have an Urdu entry, and
 /// every {placeholder} must survive translation.
@@ -20,6 +22,28 @@ void main() {
     final missing = [for (final e in found.entries) if (!urdu.containsKey(e.key)) '${e.value}: ${e.key}'];
     expect(missing, isEmpty, reason: missing.join('\n'));
     expect(found.length, greaterThan(500));
+  });
+
+  test('menu names and ready-made problems have an Urdu translation', () {
+    final all = [for (final n in navItems) n.label, for (final l in jobProblems.values) ...l, ...generalProblems];
+    expect([for (final x in all) if (!urdu.containsKey(x)) x], isEmpty);
+    expect(jobProblems.keys.where((k) => !serviceKeys.contains(k)), isEmpty);
+  });
+
+  test('dates and times read easily in both languages', () {
+    addTearDown(() => L10n.lang = 'en');
+    expect(niceDate('2026-12-02'), '2 Dec 2026');
+    expect(niceDate('2026-12-12T16:05'), '12 Dec 2026, 4:05 PM');
+    expect(niceDate('2026-12-12T00:30'), '12 Dec 2026, 12:30 AM');
+    expect(niceDate(null), '');
+    expect(niceDate('not a date'), 'not a date');
+    Map<String, Object?> job(String due) => {'status': 'new', 'expected_date': due};
+    expect(dueInfo(job('2026-12-10'), '2026-12-12')!.$1, 'Late by 2 day(s)');
+    expect(dueInfo(job('2026-12-12'), '2026-12-12')!.$1, 'Today');
+    expect(dueInfo(job('2027-01-01'), '2026-12-31')!.$1, 'Tomorrow');
+    expect(dueInfo({'status': 'new'}, '2026-12-12'), isNull);
+    L10n.lang = 'ur';
+    expect(niceDate('2026-12-12T16:05'), '12 دسمبر 2026، شام 4:05');
   });
 
   test('placeholders and the typed word RESTORE are kept', () {

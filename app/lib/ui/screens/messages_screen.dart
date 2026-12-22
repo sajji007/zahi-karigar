@@ -5,7 +5,9 @@ import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../../services/message_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../theme.dart';
 
 const templateNames = {
   'booking_confirmation': 'Booking confirmation', 'technician_assigned': 'Technician assigned', 'quotation': 'Quotation',
@@ -28,17 +30,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(title: Text(tr('WhatsApp messages')), bottom: TabBar(tabs: [Tab(text: tr('Templates')), Tab(text: tr('Sent history'))])),
+        appBar: ZkAppBar(title: Text(tr('WhatsApp messages')), bottom: TabBar(tabs: [Tab(text: tr('Templates')), Tab(text: tr('Sent history'))])),
         body: TabBarView(children: [
-          ListView(children: [
+          ListView(padding: kListPad, children: [
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(tr('Messages open in WhatsApp with the text filled in. You check the text and press Send yourself. '
                   'Nothing is sent automatically and no bulk messages are sent.')),
             ),
             for (final k in MessageService.keys)
-              ListTile(
-                leading: const Icon(Icons.chat_outlined),
+              RowCard(
+                leading: const SoftIcon(Icons.chat_rounded, color: ZkColors.green),
                 title: Text(tr(templateNames[k] ?? k)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: app.can(Perm.settings) && !app.readOnly ? () => _edit(k) : null,
@@ -49,12 +51,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
             load: () => s.messages.history(),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No messages opened yet'))
-                : ListView(children: [
+                : ListView(padding: kListPad, children: [
                     for (final r in rows)
-                      ListTile(
+                      RowCard(
                         title: Text('${tr(templateNames[r['template_key'] as String? ?? ''] ?? '${r['template_key'] ?? ''}')} · ${r['customer_name'] ?? r['phone'] ?? ''}'),
                         subtitle: Text(r['body'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
-                        trailing: Text((r['created_at'] as String).substring(0, 10)),
+                        trailing: Text(niceDate((r['created_at'] as String).substring(0, 10))),
                       ),
                   ]),
           ),

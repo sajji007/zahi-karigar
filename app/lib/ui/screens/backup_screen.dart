@@ -14,6 +14,7 @@ import '../../platform/platform.dart';
 import '../../services/backup_service.dart';
 import '../app_state.dart';
 import '../../services/cloud_backup_service.dart';
+import '../cards.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../theme.dart';
@@ -57,7 +58,7 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Backup & Restore'))),
+      appBar: ZkAppBar(title: Text(tr('Backup & Restore'))),
       body: AsyncView<Map<String, String?>>(
         reloadToken: token,
         load: _load,

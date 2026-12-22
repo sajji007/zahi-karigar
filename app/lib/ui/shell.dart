@@ -56,6 +56,13 @@ final navItems = <NavItem>[
 /// Lets any screen switch the main section (e.g. dashboard tiles).
 class ShellController extends ChangeNotifier {
   String current = 'home';
+  /// Goes up when something was added from the menu, so the open screen loads again.
+  int version = 0;
+  void reload() {
+    version++;
+    notifyListeners();
+  }
+
   void go(String id) {
     current = id;
     notifyListeners();
@@ -82,15 +89,20 @@ class _AppShellState extends State<AppShell> {
     Widget bodyNow() {
       var idx = items.indexWhere((n) => n.id == ctl.current);
       if (idx < 0) idx = 0;
+      final banner = app.license != null && (app.license!.readOnly || app.license!.showWarning);
       return Column(children: [
-        if (app.license != null && (app.license!.readOnly || app.license!.showWarning)) _LicenseBanner(onOpen: () => ctl.go('settings')),
-        Expanded(child: KeyedSubtree(key: ValueKey('${items[idx].id}-${app.lang}'), child: items[idx].build())),
+        if (banner) _LicenseBanner(onOpen: () => ctl.go('settings')),
+        Expanded(
+            child: MediaQuery.removePadding(
+                context: context,
+                removeTop: banner, // the banner already covers the status bar
+                child: KeyedSubtree(key: ValueKey('${items[idx].id}-${app.lang}-${ctl.version}'), child: items[idx].build()))),
       ]);
     }
 
     final shortcuts = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.keyL, control: true): app.lock,
-      const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => openNewJob(context),
+      const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => _newJob(context),
       const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => ctl.go('customers'),
       const SingleActivator(LogicalKeyboardKey.keyI, control: true): () => ctl.go('invoices'),
       const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => ctl.go('backup'),
@@ -124,15 +136,20 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// Phone: Home, Orders, a big "+" for a new job, Jobs, and More.
+  Future<void> _newJob(BuildContext context) async {
+    await openNewJob(context);
+    if (mounted) ctl.reload();
+  }
+
+  /// Phone: Home, Jobs, a big "+" for a new job, Customers, and More.
   Widget _bottomBar(BuildContext context, AppState app, List<NavItem> items) {
     final quick = [
-      for (final id in ['home', 'market', 'jobs', 'customers'])
+      for (final id in ['home', 'jobs', 'customers', 'invoices'])
         ...items.where((n) => n.id == id),
     ].take(3).toList();
     final entries = [
-      for (final n in quick) NavEntry(_roundIcon(n.icon), tr(n.id == 'market' ? 'Orders' : n.label)),
-      NavEntry(Icons.grid_view_rounded, tr('More')),
+      for (final n in quick) NavEntry(_roundIcon(n.icon), tr(n.label)),
+      NavEntry(Icons.grid_view_rounded, tr('More'), badge: app.marketWaiting),
     ];
     var i = quick.indexWhere((n) => n.id == ctl.current);
     if (i < 0) i = quick.length;
@@ -141,7 +158,7 @@ class _AppShellState extends State<AppShell> {
       items: entries,
       current: i,
       plusLabel: tr('New job'),
-      onPlus: canPlus ? () => openNewJob(context) : null,
+      onPlus: canPlus ? () => _newJob(context) : null,
       onTap: (x) => x < quick.length ? ctl.go(quick[x].id) : _more(context, app, items),
     );
   }
@@ -170,33 +187,28 @@ class _AppShellState extends State<AppShell> {
                 ),
               ]),
               const SizedBox(height: 16),
-              LayoutBuilder(builder: (c, box) {
-                final cols = box.maxWidth > 520 ? 5 : 4;
-                return GridView.count(
-                  crossAxisCount: cols,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: .82,
-                  children: [
-                    for (var k = 0; k < items.length; k++)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () {
-                          Navigator.pop(c);
-                          ctl.go(items[k].id);
-                        },
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Tile3D(_roundIcon(items[k].icon), ZkColors.tile(k), size: 50),
-                          const SizedBox(height: 6),
-                          Text(tr(items[k].label), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: z.ink, fontSize: 12, fontWeight: FontWeight.w600, height: 1.15)),
-                        ]),
-                      ),
-                  ],
-                );
-              }),
+              for (final (g, (name, ids)) in _menuGroups.indexed)
+                if (items.any((n) => ids.contains(n.id))) ...[
+                  if (g > 0) Divider(height: 20, color: z.line),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+                    child: Text(tr(name), style: TextStyle(color: z.sub, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                  ),
+                  LayoutBuilder(builder: (c, box) {
+                    final cols = box.maxWidth > 520 ? 6 : 4;
+                    return Wrap(children: [
+                      for (final n in items.where((n) => ids.contains(n.id)))
+                        SizedBox(
+                          width: box.maxWidth / cols - .01,
+                          child: ActionTile(_roundIcon(n.icon), tr(n.label), ZkColors.tile(_tileOf[n.id] ?? 0), size: 48,
+                              badge: n.id == 'market' ? app.marketWaiting : 0, onTap: () {
+                            Navigator.pop(c);
+                            ctl.go(n.id);
+                          }),
+                        ),
+                    ]);
+                  }),
+                ],
               const SizedBox(height: 10),
               Row(children: [
                 IconButton.filledTonal(
@@ -237,6 +249,17 @@ class _AppShellState extends State<AppShell> {
     );
   }
 }
+
+/// The More menu, grouped the way a karigar thinks about the shop.
+const _menuGroups = <(String, List<String>)>[
+  ('Work', ['jobs', 'customers', 'bookings', 'quotations', 'warranty', 'market']),
+  ('Money', ['invoices', 'accounts', 'reports']),
+  ('Shop', ['inventory', 'suppliers', 'staff', 'messages', 'backup', 'settings']),
+];
+const _tileOf = {
+  'jobs': 0, 'customers': 1, 'bookings': 3, 'quotations': 4, 'warranty': 5, 'market': 6,
+  'invoices': 2, 'accounts': 6, 'reports': 1, 'inventory': 0, 'suppliers': 5, 'staff': 4, 'messages': 2, 'backup': 1, 'settings': 7,
+};
 
 /// The rounded version of a menu icon, for the softer new look.
 IconData _roundIcon(IconData i) => _round[i] ?? i;
@@ -281,10 +304,10 @@ class _Sidebar extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: ZkColors.grad,
                 borderRadius: BorderRadius.circular(22),
-                boxShadow: [BoxShadow(color: ZkColors.pink.withValues(alpha: .3), blurRadius: 16, offset: const Offset(0, 6))],
+                
               ),
               child: Row(children: [
-                Initials(app.businessName, size: 42, colors: const [Colors.white, Color(0xFFFFE3D0)]),
+                const Icon(Icons.handyman_rounded, color: Colors.white, size: 30),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -308,7 +331,7 @@ class _Sidebar extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                         onTap: () => onTap(n.id),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
                           child: Row(children: [
                             Icon(_roundIcon(n.icon), size: 22, color: n.id == current ? ZkColors.orange : z.sub),
                             const SizedBox(width: 12),
@@ -358,15 +381,34 @@ class _LicenseBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.watch<AppState>().license!;
     final ro = l.readOnly;
-    return MaterialBanner(
-      backgroundColor: ro ? Colors.red.shade50 : Colors.orange.shade50,
-      leading: Icon(ro ? Icons.lock_clock : Icons.warning_amber, color: ro ? Colors.red : Colors.orange),
-      content: Text(ro
-          ? '${tr('Read-only mode')}: ${tr(l.message)} ${tr('Your data is safe. You can view, print, export and back up.')}'
-          : '${tr(l.message)}${l.daysLeft != null ? ' (${l.daysLeft} ${tr('days left')})' : ''}',
-          maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black87)),
-      forceActionsBelow: MediaQuery.sizeOf(context).width < 700,
-      actions: [TextButton(onPressed: onOpen, child: Text(tr('Activate / renew')))],
+    final col = ro ? ZkColors.red : ZkColors.amber2;
+    final z = ZkColors.of(context);
+    return Material(
+      color: Color.alphaBlend(col.withValues(alpha: .14), z.card),
+      child: SafeArea(
+        bottom: false,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(children: [
+              Icon(ro ? Icons.lock_clock_rounded : Icons.info_rounded, color: col, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(ro ? '${tr('Read-only mode')}: ${tr(l.message)}' : tr(l.message), maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: z.ink, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                  if (ro)
+                    Text(tr('Your data is safe. You can view, print, export and back up.'), maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: z.sub, fontSize: 12.5)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(tr('Activate / renew'), style: TextStyle(color: col, fontSize: 13, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

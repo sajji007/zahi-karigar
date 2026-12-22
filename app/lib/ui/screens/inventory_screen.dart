@@ -6,7 +6,10 @@ import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../../services/inventory_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 import '../doc_actions.dart';
 
 const moveTypeLabels = {
@@ -31,8 +34,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final app = context.watch<AppState>();
     final s = app.s;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Stock')), actions: [
-        FilterChip(label: Text(tr('Low stock')), selected: lowOnly, onSelected: (v) => setState(() => lowOnly = v)),
+      appBar: ZkAppBar(title: Text(tr('Stock')), actions: [
         IconButton(
           tooltip: tr('Export CSV'),
           icon: const Icon(Icons.table_view),
@@ -60,11 +62,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
           : null,
       body: Column(children: [
         SearchBox(hint: tr('Search name, SKU or scan barcode'), onChanged: (v) => setState(() => q = v)),
+        FilterRow<bool>(
+          options: {false: tr('All'), true: tr('Low stock')},
+          selected: lowOnly,
+          onPick: (v) => setState(() => lowOnly = v),
+        ),
         if (app.can(Perm.viewCostPrices))
           AsyncView<int>(
             reloadToken: token,
             load: s.inventory.valuation,
-            builder: (c, v) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: KV(tr('Stock value (at cost)'), money(v), bold: true)),
+            builder: (c, v) => Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: TotalBanner(label: tr('Stock value (at cost)'), value: money(v), icon: Icons.inventory_2_rounded, color: ZkColors.blue)),
           ),
         Expanded(
           child: AsyncView<List<Map<String, Object?>>>(
@@ -72,17 +81,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
             load: () => s.inventory.list(query: q, lowOnly: lowOnly),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No items'), icon: Icons.inventory_2_outlined)
-                : ListView.separated(
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (c, i) {
+                : CardList(count: rows.length, builder: (c, i) {
                       final r = rows[i];
                       final low = (r['min_qty_milli'] as int) > 0 && (r['qty_milli'] as int) <= (r['min_qty_milli'] as int);
-                      return ListTile(
+                      final out = (r['qty_milli'] as int) <= 0;
+                      final col = out ? ZkColors.red : low ? ZkColors.amber2 : ZkColors.green2;
+                      return RowCard(
+                        leading: SoftIcon(Icons.inventory_2_rounded, color: col),
                         title: Text(r['name'] as String),
-                        subtitle: Text('${r['sku'] ?? ''} · ${tr('Sale price')} ${money(r['sale_price_minor'] as int)}'),
-                        trailing: Text('${Qty.format(r['qty_milli'] as int)} ${r['unit']}',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: low ? Colors.red : null)),
+                        subtitle: Text('${tr('Sale price')} ${money(r['sale_price_minor'] as int)}\n${r['sku'] ?? ''}'),
+                        trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text('${Qty.format(r['qty_milli'] as int)} ${r['unit']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          if (out || low) ...[const Gap(4), Pill(out ? tr('Out of stock') : tr('Low stock'), col)],
+                        ]),
                         onTap: () async {
                           await openPage(context, ItemDetail(id: r['id'] as String));
                           setState(() => token++);
@@ -175,7 +186,7 @@ class _ItemDetailState extends State<ItemDetail> {
       builder: (c, d) {
         final (it, moves) = d;
         return Scaffold(
-          appBar: AppBar(title: Text(it['name'] as String), actions: [
+          appBar: ZkAppBar(title: Text(it['name'] as String), actions: [
             if (app.can(Perm.inventoryManage) && !app.readOnly)
               IconButton(icon: const Icon(Icons.edit), tooltip: tr('Edit'), onPressed: () async {
                 await itemForm(context, existing: it);
@@ -186,11 +197,11 @@ class _ItemDetailState extends State<ItemDetail> {
             SectionCard(children: [
               KV(tr('In stock'), '${Qty.format(it['qty_milli'] as int)} ${it['unit']}', bold: true),
               KV(tr('Minimum stock'), Qty.format(it['min_qty_milli'] as int)),
-              KV(tr('SKU / code'), it['sku'] as String?),
-              KV(tr('Barcode'), it['barcode'] as String?),
+              kvIf(tr('SKU / code'), it['sku'] as String?),
+              kvIf(tr('Barcode'), it['barcode'] as String?),
               KV(tr('Sale price'), money(it['sale_price_minor'] as int)),
               if (app.can(Perm.viewCostPrices)) KV(tr('Average cost'), money(it['avg_cost_minor'] as int?)),
-              KV(tr('Supplier'), it['supplier_name'] as String?),
+              kvIf(tr('Supplier'), it['supplier_name'] as String?),
               KV(tr('Warranty (days)'), '${it['warranty_days']}'),
             ]),
             if (app.can(Perm.inventoryAdjust) && !app.readOnly)
@@ -207,8 +218,9 @@ class _ItemDetailState extends State<ItemDetail> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(label(moveTypeLabels, m['type'])),
-                  subtitle: Text('${m['date']}${m['note'] == null ? '' : ' · ${m['note']}'}'),
-                  trailing: Text('${MoveType.inbound.contains(m['type']) ? '+' : '-'}${Qty.format(m['qty_milli'] as int)} → ${Qty.format(m['balance_after_milli'] as int)}'),
+                  subtitle: Text('${niceDate(m['date'])}${m['note'] == null ? '' : ' · ${m['note']}'}'),
+                  // The stored quantity may already carry a minus sign, so only its size is shown after + or -.
+                  trailing: Text('${MoveType.inbound.contains(m['type']) ? '+' : '-'}${Qty.format((m['qty_milli'] as int).abs())}  =  ${Qty.format(m['balance_after_milli'] as int)}'),
                 ),
             ]),
           ]),

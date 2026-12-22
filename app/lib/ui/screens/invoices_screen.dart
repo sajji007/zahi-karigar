@@ -8,7 +8,10 @@ import '../../l10n/strings.dart';
 import '../../services/invoice_service.dart';
 import '../../services/payment_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 import '../doc_actions.dart';
 import '../line_editor.dart';
 import 'customers_screen.dart';
@@ -33,7 +36,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ZkAppBar(
           title: Text(tr('Invoices & payments')),
           bottom: TabBar(tabs: [Tab(text: tr('Invoices')), Tab(text: tr('Payments')), Tab(text: tr('Credit notes'))]),
         ),
@@ -58,10 +61,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         body: TabBarView(children: [
           Column(children: [
             SearchBox(hint: tr('Search invoice no, customer or phone'), onChanged: (v) => setState(() => q = v)),
-            Wrap(spacing: 8, children: [
-              for (final f in invoiceFilters.entries)
-                ChoiceChip(label: Text(tr(f.value)), selected: filter == f.key, onSelected: (_) => setState(() => filter = f.key)),
-            ]),
+            FilterRow<String>(
+              options: {for (final f in invoiceFilters.entries) f.key: tr(f.value)},
+              selected: filter,
+              onPick: (f) => setState(() => filter = f),
+            ),
             Expanded(
               child: AsyncView<List<Map<String, Object?>>>(
                 reloadToken: '$filter|$q|$token',
@@ -74,14 +78,14 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             reloadToken: token,
             load: () => app.s.payments.list(limit: 300),
             builder: (c, rows) => rows.isEmpty
-                ? EmptyState(tr('No payments yet'))
-                : ListView(children: [
+                ? EmptyState(tr('No payments yet'), icon: Icons.payments_rounded)
+                : ListView(padding: kListPad, children: [
                     for (final p in rows)
-                      ListTile(
-                        leading: Icon(p['direction'] == 'in' ? Icons.call_received : Icons.call_made,
-                            color: p['direction'] == 'in' ? Colors.green : Colors.red),
+                      RowCard(
+                        leading: SoftIcon(p['direction'] == 'in' ? Icons.south_west_rounded : Icons.north_east_rounded,
+                            color: p['direction'] == 'in' ? ZkColors.green2 : ZkColors.red),
                         title: Text('${p['receipt_no']} · ${p['party_name'] ?? ''}${p['voided'] == 1 ? ' (${tr('void')})' : ''}'),
-                        subtitle: Text('${p['date']} · ${label(payMethodLabels, p['method'])}${p['invoice_no'] == null ? '' : ' · ${p['invoice_no']}'}'),
+                        subtitle: Text('${niceDate(p['date'])} · ${label(payMethodLabels, p['method'])}${p['invoice_no'] == null ? '' : ' · ${p['invoice_no']}'}'),
                         trailing: Text(money(p['amount_minor'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
                         onTap: () async {
                           await paymentActions(context, p);
@@ -101,21 +105,34 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   }
 
   Widget _invoiceList(List<Map<String, Object?>> rows) => rows.isEmpty
-      ? EmptyState(tr('Nothing here'), icon: Icons.receipt_long_outlined)
-      : ListView.separated(
-          itemCount: rows.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (c, i) {
+      ? EmptyState(tr('Nothing here'), icon: Icons.receipt_long_rounded)
+      : CardList(count: rows.length, builder: (c, i) {
             final r = rows[i];
             final bal = r['balance_minor'] as int;
-            return ListTile(
-              title: Text('${r['invoice_no']} · ${r['customer_name']}'),
-              subtitle: Text('${r['date']}${r['due_date'] == null ? '' : ' · ${tr('Due')} ${r['due_date']}'}'),
-              trailing: TrailingInfo([
-                Text(money(r['total_minor'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
-                StatusChip(label(invoiceStatusLabels, r['status']), color: statusColor(r['status'] as String?)),
-                if (bal > 0 && r['doc_type'] == 'invoice' && r['status'] != 'void') Text('${tr('Balance')} ${money(bal)}', style: const TextStyle(color: Colors.red, fontSize: 12)),
+            final total = r['total_minor'] as int;
+            final status = r['status'] as String?;
+            final owed = bal > 0 && r['doc_type'] == 'invoice' && status != 'void';
+            return RowCard(
+              leading: SoftIcon(Icons.receipt_long_rounded, color: statusColor(status)),
+              title: Text('${r['customer_name']}', maxLines: 1),
+              subtitle: Text('${r['invoice_no']} · ${niceDate(r['date'])}${r['due_date'] == null ? '' : '\n${tr('Due')} ${niceDate(r['due_date'])}'}'),
+              trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(money(total), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const Gap(4),
+                Pill(label(invoiceStatusLabels, status), statusColor(status)),
               ]),
+              footer: !owed || total <= 0
+                  ? null
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                            value: ((total - bal) / total).clamp(0, 1).toDouble(), minHeight: 6,
+                            color: ZkColors.green, backgroundColor: ZkColors.of(context).fieldLine),
+                      ),
+                      const Gap(6),
+                      Text('${tr('Balance')} ${money(bal)}', style: const TextStyle(color: ZkColors.red, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    ]),
               onTap: () async {
                 await openPage(context, InvoiceDetail(id: r['id'] as String));
                 setState(() => token++);
@@ -177,7 +194,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       err = errorText(e);
     }
     return Scaffold(
-      appBar: AppBar(title: Text('${tr('Invoice')} · ${widget.customer['name']}')),
+      appBar: ZkAppBar(title: Text('${tr('Invoice')} · ${widget.customer['name']}')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -251,7 +268,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
         final status = inv['status'] as String;
         final open = !isCredit && (status == 'issued' || status == 'partially_paid');
         return Scaffold(
-          appBar: AppBar(title: Text('${inv['invoice_no']}'), actions: [
+          appBar: ZkAppBar(title: Text('${inv['invoice_no']}'), actions: [
             IconButton(
               tooltip: tr('Print / PDF / WhatsApp'),
               icon: const Icon(Icons.print),
@@ -274,10 +291,10 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
               trailing: StatusChip(label(invoiceStatusLabels, status), color: statusColor(status)),
               children: [
                 KV(isCredit ? tr('Credit note') : tr('Invoice'), inv['invoice_no'] as String),
-                KV(tr('Date'), inv['date'] as String),
-                KV(tr('Due date'), inv['due_date'] as String?),
-                KV(tr('Job'), inv['job_no'] as String?),
-                KV(tr('Notes'), inv['notes'] as String?),
+                KV(tr('Date'), niceDate(inv['date'])),
+                kvIf(tr('Due date'), niceDate(inv['due_date'])),
+                kvIf(tr('Job'), inv['job_no'] as String?),
+                kvIf(tr('Notes'), inv['notes'] as String?),
                 if (inv['void_reason'] != null) KV(tr('Void reason'), inv['void_reason'] as String),
               ],
             ),
@@ -302,9 +319,9 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
               ],
             ]),
             if (open && app.can(Perm.paymentsReceive) && !app.readOnly)
-              FilledButton.icon(
-                icon: const Icon(Icons.payments),
-                label: Text(tr('Receive payment')),
+              GradButton(
+                tr('Receive payment'),
+                icon: Icons.payments_rounded,
                 onPressed: () async {
                   await receivePaymentDialog(context,
                       customer: {'id': inv['customer_id'], 'name': inv['customer_name']}, invoiceId: widget.id, suggested: balance);
@@ -319,7 +336,7 @@ class _InvoiceDetailState extends State<InvoiceDetail> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text('${p['receipt_no']} · ${label(payMethodLabels, p['method'])}${p['voided'] == 1 ? ' (${tr('void')})' : ''}'),
-                    subtitle: Text(p['date'] as String),
+                    subtitle: Text(niceDate(p['date'])),
                     trailing: Text(money(p['amount_minor'] as int)),
                     onTap: () async {
                       await paymentActions(context, p);
@@ -534,7 +551,7 @@ Future<void> paymentActions(BuildContext context, Map<String, Object?> p, {bool 
     context: context,
     builder: (c) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(title: Text('${p['receipt_no']} · ${money(p['amount_minor'] as int)}'), subtitle: Text('${p['date']} · ${label(payMethodLabels, p['method'])}')),
+        ListTile(title: Text('${p['receipt_no']} · ${money(p['amount_minor'] as int)}'), subtitle: Text('${niceDate(p['date'])} · ${label(payMethodLabels, p['method'])}')),
         if (p['direction'] == 'in' && p['voided'] != 1)
           ListTile(leading: const Icon(Icons.receipt), title: Text(tr('Receipt: print / PDF / WhatsApp')), onTap: () => Navigator.pop(c, 'receipt')),
         if (p['voided'] != 1 && s.ctx.session!.can(Perm.paymentsVoid) && !justSaved)

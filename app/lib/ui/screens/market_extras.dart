@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
 
 /// The WhatsApp text that goes with a karigar's share link.
@@ -137,7 +138,7 @@ class _MarketAreaPageState extends State<MarketAreaPage> {
     final canEdit = app.can(Perm.jobsEdit) && !app.readOnly;
     String? need(String? v) => v == null || v.trim().length < 2 ? tr('Required') : null;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Ask for a new area'))),
+      appBar: ZkAppBar(title: Text(tr('Ask for a new area'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(tr('Tell us the name of your mohalla or village. The team checks it and adds it. You are then put in that area.')),
         const Gap(),

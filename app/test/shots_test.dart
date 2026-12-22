@@ -15,9 +15,11 @@ import 'package:zahi_karigar/services/payment_service.dart';
 import 'package:zahi_karigar/services/services.dart';
 import 'package:zahi_karigar/ui/app_state.dart';
 import 'package:zahi_karigar/ui/screens/customers_screen.dart';
+import 'package:zahi_karigar/ui/screens/dashboard_screen.dart';
 import 'package:zahi_karigar/ui/screens/inventory_screen.dart';
 import 'package:zahi_karigar/ui/screens/invoices_screen.dart';
 import 'package:zahi_karigar/ui/screens/jobs_screen.dart';
+import 'package:zahi_karigar/ui/screens/search_screen.dart';
 import 'package:zahi_karigar/ui/screens/welcome_screen.dart';
 import 'package:zahi_karigar/ui/shell.dart';
 import 'package:zahi_karigar/ui/theme.dart';
@@ -94,6 +96,7 @@ void main() {
         ..services = s
         ..loading = false;
       await app.reloadSettings();
+      await s.license.startTrialIfNeeded();
       app.license = await s.license.refresh();
     });
   }
@@ -153,12 +156,28 @@ void main() {
         await settle(t);
         await snap(t, '$pre-shell-more');
       }
+      // The new job form for a customer, and the home screen scrolled down.
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(wrap(Builder(builder: (c) => Center(child: TextButton(
+          onPressed: () => openJobForm(c, customerId: ids['customer']!), child: const Text('open')))), lang, dark));
+      await settle(t);
+      await t.tap(find.text('open'));
+      await settle(t);
+      await settle(t);
+      await snap(t, '$pre-job-form');
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(wrap(const DashboardScreen(), lang, dark));
+      await settle(t);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -700));
+      await settle(t);
+      await snap(t, '$pre-home-2');
       final pages = <String, Widget>{
         for (final n in navItems) n.id: n.build(),
         'job-detail': JobDetail(id: ids['job']!),
         'customer-detail': CustomerDetail(id: ids['customer']!),
         'invoice-detail': InvoiceDetail(id: ids['invoice']!),
         'item-detail': ItemDetail(id: ids['item']!),
+        'search': const SearchScreen(),
         'welcome': const WelcomeScreen(),
       };
       for (final e in pages.entries) {

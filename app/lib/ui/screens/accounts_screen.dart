@@ -7,7 +7,10 @@ import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../../services/payment_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 
 const accountSubtypeLabels = {'cash': 'Cash', 'bank': 'Bank', 'wallet': 'Mobile wallet (JazzCash / Easypaisa)'};
 const entryTypeLabels = {
@@ -37,9 +40,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ZkAppBar(
           title: Text(tr('Accounts (Khata)')),
-          bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1)]),
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in tabs) Tab(text: t.$1)]),
         ),
         floatingActionButton: app.readOnly
             ? null
@@ -89,12 +92,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
       builder: (c, accs) {
         final total = accs.where((a) => a['active'] == 1).fold<int>(0, (x, a) => x + (a['balance_minor'] as int));
         return ListView(padding: const EdgeInsets.all(12), children: [
-          StatTile(label: tr('Total money available'), value: money(total), icon: Icons.account_balance_wallet),
+          TotalBanner(label: tr('Total money available'), value: money(total), icon: Icons.account_balance_wallet_rounded),
           const Gap(),
           for (final a in accs)
-            Card(
-              child: ListTile(
-                leading: Icon(a['subtype'] == 'cash' ? Icons.payments : a['subtype'] == 'bank' ? Icons.account_balance : Icons.phone_android),
+            RowCard(
+                leading: SoftIcon(a['subtype'] == 'cash' ? Icons.payments : a['subtype'] == 'bank' ? Icons.account_balance : Icons.phone_android, color: ZkColors.blue),
                 title: Text('${trName(a)}${a['active'] == 1 ? '' : ' (${tr('inactive')})'}'),
                 subtitle: Text(label(accountSubtypeLabels, a['subtype'])),
                 trailing: Text(money(a['balance_minor'] as int), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -103,7 +105,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   refresh();
                 } : null,
               ),
-            ),
           const Gap(),
           Text(tr('Unpaid invoices are not counted as money. They show as receivables in reports.'), style: Theme.of(context).textTheme.bodySmall),
         ]);
@@ -118,11 +119,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
       load: () => s.accounts.recentEntries(),
       builder: (c, rows) => rows.isEmpty
           ? EmptyState(tr('No entries yet'))
-          : ListView(children: [
+          : ListView(padding: kListPad, children: [
               for (final e in rows)
-                ListTile(
+                RowCard(
                   title: Text(tr((e['memo'] ?? label(entryTypeLabels, e['source_type'])) as String)),
-                  subtitle: Text('${e['date']} · ${label(entryTypeLabels, e['source_type'])} · ${e['entry_no']}'
+                  subtitle: Text('${niceDate(e['date'])} · ${label(entryTypeLabels, e['source_type'])} · ${e['entry_no']}'
                       '${e['reversed_by_id'] != null ? ' · ${tr('cancelled')}' : ''}${e['reverses_id'] != null ? ' · ${tr('cancellation')}' : ''}'),
                   trailing: Text(money((e['amount_minor'] as num?)?.toInt() ?? 0)),
                   onLongPress: e['reversed_by_id'] == null && e['reverses_id'] == null && s.ctx.session!.can(Perm.financeManage)
@@ -146,10 +147,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
         load: () => svc(context).accounts.closings(),
         builder: (c, rows) => rows.isEmpty
             ? EmptyState(tr('No day closed yet. Use the Cashbook tab to close a day.'))
-            : ListView(children: [
+            : ListView(padding: kListPad, children: [
                 for (final r in rows)
-                  ListTile(
-                    title: Text('${r['date']} · ${r['account_name']}'),
+                  RowCard(
+                    title: Text('${niceDate(r['date'])} · ${r['account_name']}'),
                     subtitle: Text('${tr('Expected')} ${money(r['system_balance_minor'] as int)} · ${tr('Counted')} ${money(r['counted_minor'] as int)} · ${r['closed_by_name'] ?? ''}'),
                     trailing: Text(money(r['difference_minor'] as int),
                         style: TextStyle(color: r['difference_minor'] == 0 ? null : Colors.red)),
@@ -189,7 +190,7 @@ class _CashbookTabState extends State<_CashbookTab> {
               const Gap(),
               OutlinedButton.icon(
                 icon: const Icon(Icons.event),
-                label: Text(date),
+                label: Text(niceDate(date)),
                 onPressed: () async {
                   final d = await pickDateKey(context, initial: date);
                   if (d != null) setState(() => date = d);
@@ -204,22 +205,27 @@ class _CashbookTabState extends State<_CashbookTab> {
               builder: (c, cb) {
                 final lines = (cb['lines'] as List).cast<Map<String, Object?>>();
                 return ListView(padding: const EdgeInsets.all(8), children: [
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    _mini(tr('Opening'), cb['opening'] as int),
-                    _mini(tr('Money in'), cb['in'] as int),
-                    _mini(tr('Money out'), cb['out'] as int),
-                    _mini(tr('Closing'), cb['closing'] as int),
+                  Row(children: [
+                    Expanded(child: _mini(tr('Opening'), cb['opening'] as int)),
+                    const Gap(8),
+                    Expanded(child: _mini(tr('Money in'), cb['in'] as int, ZkColors.green2)),
+                  ]),
+                  const Gap(8),
+                  Row(children: [
+                    Expanded(child: _mini(tr('Money out'), cb['out'] as int, ZkColors.red)),
+                    const Gap(8),
+                    Expanded(child: _mini(tr('Closing'), cb['closing'] as int, ZkColors.orange)),
                   ]),
                   const Gap(),
-                  if (lines.isEmpty) EmptyState(tr('No entries on this day')),
+                  if (lines.isEmpty) EmptyState(tr('No entries on this day'), icon: Icons.menu_book_rounded),
                   for (final l in lines)
-                    ListTile(
+                    RowCard(
                       dense: true,
                       title: Text(tr((l['memo'] ?? '') as String)),
                       subtitle: Text('${l['entry_no']} · ${(l['created_at'] as String).substring(11, 16)}'),
                       trailing: Text(
                           (l['debit_minor'] as int) > 0 ? '+ ${money(l['debit_minor'] as int)}' : '- ${money(l['credit_minor'] as int)}',
-                          style: TextStyle(color: (l['debit_minor'] as int) > 0 ? Colors.green : Colors.red)),
+                          style: TextStyle(color: (l['debit_minor'] as int) > 0 ? ZkColors.green2 : ZkColors.red)),
                     ),
                   const Gap(),
                   if (s.ctx.session!.can(Perm.dailyClose) && !appOf(context).readOnly)
@@ -245,7 +251,17 @@ class _CashbookTabState extends State<_CashbookTab> {
     );
   }
 
-  Widget _mini(String l, int v) => SizedBox(width: 160, child: StatTile(label: l, value: money(v), icon: Icons.circle_outlined));
+  Widget _mini(String l, int v, [Color? color]) => Raised(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        radius: 16,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ZkColors.of(context).sub, fontSize: 13)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(money(v), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
+          ),
+        ]),
+      );
 }
 
 Future<void> _accountMenu(BuildContext context, Map<String, Object?> a) async {
@@ -410,7 +426,7 @@ class _ExpenseCategoriesPageState extends State<ExpenseCategoriesPage> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Expense categories'))),
+      appBar: ZkAppBar(title: Text(tr('Expense categories'))),
       floatingActionButton: FloatingActionButton(onPressed: () => _edit(null), child: const Icon(Icons.add)),
       body: AsyncView<List<Map<String, Object?>>>(
         reloadToken: token,

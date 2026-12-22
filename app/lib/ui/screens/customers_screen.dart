@@ -6,7 +6,10 @@ import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../../services/customer_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 import '../doc_actions.dart';
 import 'invoices_screen.dart';
 import 'jobs_screen.dart';
@@ -19,17 +22,15 @@ class CustomersScreen extends StatefulWidget {
 
 class _CustomersScreenState extends State<CustomersScreen> {
   String q = '';
-  bool archived = false;
+  String filter = 'all';
+  bool get archived => filter == 'archived';
   int token = 0;
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Customers')), actions: [
-        FilterChip(label: Text(tr('Show archived')), selected: archived, onSelected: (v) => setState(() => archived = v)),
-        const Gap(8),
-      ]),
+      appBar: ZkAppBar(title: Text(tr('Customers'))),
       floatingActionButton: app.can(Perm.customersCreate) && !app.readOnly
           ? FloatingActionButton.extended(
               onPressed: () async {
@@ -41,33 +42,59 @@ class _CustomersScreenState extends State<CustomersScreen> {
           : null,
       body: Column(children: [
         SearchBox(hint: tr('Search name, phone or customer ID'), onChanged: (v) => setState(() => q = v)),
+        FilterRow<String>(
+          options: {'all': tr('All'), if (app.canFinance) 'owes': tr('Owes money'), 'archived': tr('Archived')},
+          selected: filter,
+          onPick: (f) => setState(() => filter = f),
+        ),
         Expanded(
           child: AsyncView<List<Map<String, Object?>>>(
-            reloadToken: '$q|$archived|$token',
-            load: () => app.s.customers.search(q, includeArchived: archived),
-            builder: (c, rows) => rows.isEmpty
-                ? EmptyState(q.isEmpty ? tr('No customers yet. Add your first customer.') : tr('No customer found'), icon: Icons.people)
-                : ListView.separated(
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (c, i) {
-                      final r = rows[i];
-                      final bal = r['balance_minor'] as int;
-                      return ListTile(
-                        leading: CircleAvatar(child: Text((r['name'] as String).characters.first.toUpperCase())),
-                        title: Text('${r['name']}${r['archived'] == 1 ? ' (${tr('archived')})' : ''}'),
-                        subtitle: Text('${r['code']} · ${r['phone'] ?? '-'} · ${label(customerTypeLabels, r['customer_type'])}'),
-                        trailing: app.canFinance && bal != 0
-                            ? Text(bal > 0 ? '${tr('Owes')} ${money(bal)}' : '${tr('Advance')} ${money(-bal)}',
-                                style: TextStyle(color: bal > 0 ? Colors.red : Colors.green, fontWeight: FontWeight.bold))
-                            : null,
-                        onTap: () async {
-                          await openPage(context, CustomerDetail(id: r['id'] as String));
-                          setState(() => token++);
-                        },
-                      );
+            reloadToken: '$q|$filter|$token',
+            load: () async {
+              final all = await app.s.customers.search(q, includeArchived: archived);
+              if (filter == 'archived') return all.where((r) => r['archived'] == 1).toList();
+              if (filter != 'owes') return all;
+              return all.where((r) => (r['balance_minor'] as int) > 0).toList()
+                ..sort((a, b) => (b['balance_minor'] as int).compareTo(a['balance_minor'] as int));
+            },
+            builder: (c, rows) {
+              if (rows.isEmpty) {
+                return EmptyState(q.isEmpty && filter == 'all' ? tr('No customers yet. Add your first customer.') : tr('No customer found'),
+                    icon: Icons.people_alt_rounded);
+              }
+              final owed = rows.fold<int>(0, (x, r) => x + ((r['balance_minor'] as int) > 0 ? r['balance_minor'] as int : 0));
+              return CardList(
+                count: rows.length,
+                header: filter == 'owes' ? TotalBanner(label: tr('Customers owe you'), value: money(owed), icon: Icons.pending_actions_rounded) : null,
+                builder: (c, i) {
+                  final r = rows[i];
+                  final bal = r['balance_minor'] as int;
+                  final phone = r['phone'] as String?;
+                  return RowCard(
+                    leading: Initials(r['name'] as String, size: 46),
+                    title: Text('${r['name']}${r['archived'] == 1 ? ' (${tr('archived')})' : ''}'),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${phone ?? r['code']} · ${label(customerTypeLabels, r['customer_type'])}', maxLines: 1),
+                      if (app.canFinance && bal != 0)
+                        Text(bal > 0 ? '${tr('Owes')} ${money(bal)}' : '${tr('Advance')} ${money(-bal)}',
+                            style: TextStyle(color: bal > 0 ? ZkColors.red : ZkColors.green2, fontWeight: FontWeight.w800)),
+                    ]),
+                    trailing: phone == null
+                        ? null
+                        : Row(mainAxisSize: MainAxisSize.min, children: [
+                            RoundAction(Icons.call_rounded, ZkColors.blue, tr('Call'), onTap: () => callPhone(context, phone)),
+                            const Gap(8),
+                            RoundAction(Icons.chat_rounded, ZkColors.green, tr('WhatsApp'),
+                                onTap: () => chatWhatsApp(context, (r['whatsapp'] as String?) ?? phone)),
+                          ]),
+                    onTap: () async {
+                      await openPage(context, CustomerDetail(id: r['id'] as String));
+                      if (mounted) setState(() => token++);
                     },
-                  ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ]),
@@ -206,14 +233,14 @@ class _CustomerDetailState extends State<CustomerDetail> {
       reloadToken: token,
       load: () => s.customers.get(widget.id),
       builder: (c, cust) {
-        if (cust == null) return Scaffold(appBar: AppBar(), body: EmptyState(tr('No customer found')));
+        if (cust == null) return Scaffold(appBar: ZkAppBar(), body: EmptyState(tr('No customer found')));
         final tabs = [tr('Details'), tr('Jobs'), if (app.canFinance) tr('Account'), tr('Equipment')];
         return DefaultTabController(
           length: tabs.length,
           child: Scaffold(
-            appBar: AppBar(
+            appBar: ZkAppBar(
               title: Text(cust['name'] as String),
-              bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t)]),
+              bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in tabs) Tab(text: t)]),
               actions: [
                 if (app.can(Perm.customersEdit) && !app.readOnly)
                   IconButton(tooltip: tr('Edit'), icon: const Icon(Icons.edit), onPressed: () async {
@@ -277,16 +304,39 @@ class _CustomerDetailState extends State<CustomerDetail> {
     refresh();
   }
 
+  /// The usual things to do with a customer, one tap each.
+  Widget _contact(Map<String, Object?> cust) {
+    final app = appOf(context);
+    final phone = cust['phone'] as String?;
+    final canWrite = !app.readOnly;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Raised(
+        padding: const EdgeInsets.all(12),
+        child: ContactRow([
+          ContactAction(Icons.call_rounded, ZkColors.blue, tr('Call'), onTap: phone == null ? null : () => callPhone(context, phone)),
+          ContactAction(Icons.chat_rounded, ZkColors.green, tr('WhatsApp'),
+              onTap: phone == null ? null : () => chatWhatsApp(context, (cust['whatsapp'] as String?) ?? phone)),
+          if (app.can(Perm.jobsCreate))
+            ContactAction(Icons.add_task_rounded, ZkColors.orange, tr('New job'), onTap: canWrite ? () => _menu('job', cust) : null),
+          if (app.can(Perm.paymentsReceive))
+            ContactAction(Icons.payments_rounded, ZkColors.green2, tr('Payment'), onTap: canWrite ? () => _menu('pay', cust) : null),
+        ]),
+      ),
+    );
+  }
+
   Widget _details(Map<String, Object?> cust) {
     final s = svc(context);
     return ListView(padding: const EdgeInsets.all(12), children: [
+      _contact(cust),
       SectionCard(children: [
         KV(tr('Customer ID'), cust['code'] as String),
         KV(tr('Mobile'), cust['phone'] as String?),
-        KV(tr('WhatsApp'), cust['whatsapp'] as String?),
+        kvIf(tr('WhatsApp'), cust['whatsapp'] as String?),
         KV(tr('Type'), label(customerTypeLabels, cust['customer_type'])),
-        KV(tr('Notes'), cust['notes'] as String?),
-        KV(tr('Customer since'), (cust['created_at'] as String).substring(0, 10)),
+        kvIf(tr('Notes'), cust['notes'] as String?),
+        KV(tr('Customer since'), niceDate((cust['created_at'] as String).substring(0, 10))),
       ]),
       AsyncView<List<Map<String, Object?>>>(
         reloadToken: token,
@@ -331,11 +381,11 @@ class _CustomerDetailState extends State<CustomerDetail> {
         load: () => svc(context).customers.jobs(widget.id),
         builder: (c, jobs) => jobs.isEmpty
             ? EmptyState(tr('No jobs yet'))
-            : ListView(children: [
+            : ListView(padding: kListPad, children: [
                 for (final j in jobs)
-                  ListTile(
+                  RowCard(
                     title: Text('${j['job_no']} · ${j['equipment_name'] ?? j['service_type'] ?? ''}'),
-                    subtitle: Text('${j['booking_date']} · ${j['reported_fault'] ?? ''}'),
+                    subtitle: Text('${niceDate(j['booking_date'])} · ${j['reported_fault'] ?? ''}'),
                     trailing: StatusChip(label(jobStatusLabels, j['status']), color: statusColor(j['status'] as String?)),
                     onTap: () async {
                       await openPage(context, JobDetail(id: j['id'] as String));
@@ -372,13 +422,13 @@ class _CustomerDetailState extends State<CustomerDetail> {
             const Gap(8),
             if (rows.isEmpty) EmptyState(tr('No transactions yet')),
             for (final r in rows.reversed)
-              ListTile(
+              RowCard(
                 dense: true,
                 title: Text(tr((r['memo'] ?? '') as String)),
-                subtitle: Text('${r['date']} · ${r['entry_no'] ?? ''}'),
+                subtitle: Text('${niceDate(r['date'])} · ${r['entry_no'] ?? ''}'),
                 trailing: TrailingInfo([
                   Text((r['debit_minor'] as int) > 0 ? '+ ${money(r['debit_minor'] as int)}' : '- ${money(r['credit_minor'] as int)}',
-                      style: TextStyle(color: (r['debit_minor'] as int) > 0 ? Colors.red : Colors.green)),
+                      style: TextStyle(color: (r['debit_minor'] as int) > 0 ? ZkColors.red : ZkColors.green2)),
                   Text(money(r['balance_minor'] as int), style: Theme.of(context).textTheme.bodySmall),
                 ]),
               ),
@@ -401,12 +451,12 @@ class _CustomerDetailState extends State<CustomerDetail> {
         ),
         body: eq.isEmpty
             ? EmptyState(tr('No equipment saved. Add the customer\'s AC, fridge, motor etc. to keep its service history.'))
-            : ListView(children: [
+            : ListView(padding: kListPad, children: [
                 for (final e in eq)
-                  ListTile(
-                    leading: const Icon(Icons.devices_other),
+                  RowCard(
+                    leading: const SoftIcon(Icons.devices_other_rounded),
                     title: Text([e['name'], e['brand'], e['model']].whereType<String>().join(' · ')),
-                    subtitle: Text('${tr('Serial')}: ${e['serial_no'] ?? '-'} · ${tr('Next service')}: ${e['next_service_date'] ?? '-'}'),
+                    subtitle: Text('${tr('Serial')}: ${e['serial_no'] ?? '-'} · ${tr('Next service')}: ${niceDate(e['next_service_date'] ?? '-')}'),
                     onTap: () async {
                       if (await equipmentForm(context, widget.id, existing: e)) refresh();
                     },

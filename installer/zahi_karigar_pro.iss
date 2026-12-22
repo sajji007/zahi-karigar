@@ -9,7 +9,7 @@
 ; uninstall. The app takes a safety backup before upgrading its database.
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.4.0"
 #endif
 #define AppName "Zahi Karigar Pro"
 #define AppExe "ZahiKarigarPro.exe"

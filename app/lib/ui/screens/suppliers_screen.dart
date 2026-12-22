@@ -8,7 +8,10 @@ import '../../l10n/strings.dart';
 import '../../services/payment_service.dart';
 import '../../services/purchase_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 import '../doc_actions.dart';
 import '../line_editor.dart';
 
@@ -25,7 +28,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Suppliers'))),
+      appBar: ZkAppBar(title: Text(tr('Suppliers'))),
       floatingActionButton: app.can(Perm.suppliersManage) && !app.readOnly
           ? FloatingActionButton.extended(
               onPressed: () async {
@@ -43,14 +46,15 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
             load: () => app.s.suppliers.list(query: q),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No suppliers yet'), icon: Icons.local_shipping_outlined)
-                : ListView(children: [
+                : ListView(padding: kListPad, children: [
                     for (final r in rows)
-                      ListTile(
+                      RowCard(
+                        leading: Initials(r['name'] as String, size: 46),
                         title: Text(r['name'] as String),
                         subtitle: Text('${r['code']} · ${r['phone'] ?? ''}'),
                         trailing: (r['balance_minor'] as int) == 0
                             ? null
-                            : Text('${tr('We owe')} ${money(r['balance_minor'] as int)}', style: const TextStyle(color: Colors.red)),
+                            : Text('${tr('We owe')} ${money(r['balance_minor'] as int)}', style: const TextStyle(color: ZkColors.red)),
                         onTap: () async {
                           await openPage(context, SupplierDetail(id: r['id'] as String));
                           setState(() => token++);
@@ -112,12 +116,12 @@ class _SupplierDetailState extends State<SupplierDetail> {
       load: () async => (await s.suppliers.get(widget.id), await s.purchases.list(supplierId: widget.id), await s.suppliers.statement(widget.id)),
       builder: (c, d) {
         final (sup, purchases, statement) = d;
-        if (sup == null) return Scaffold(appBar: AppBar(), body: EmptyState(tr('Not found')));
+        if (sup == null) return Scaffold(appBar: ZkAppBar(), body: EmptyState(tr('Not found')));
         final bal = statement.isEmpty ? 0 : statement.last['balance_minor'] as int;
         return DefaultTabController(
           length: 2,
           child: Scaffold(
-            appBar: AppBar(
+            appBar: ZkAppBar(
               title: Text(sup['name'] as String),
               bottom: TabBar(tabs: [Tab(text: tr('Purchases')), Tab(text: tr('Ledger'))]),
               actions: [
@@ -144,7 +148,7 @@ class _SupplierDetailState extends State<SupplierDetail> {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(children: [
-                  KV(tr('We owe'), money(bal), bold: true),
+                  TotalBanner(label: tr('We owe'), value: money(bal), icon: Icons.account_balance_wallet_rounded),
                   if (canManage)
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       FilledButton.icon(icon: const Icon(Icons.shopping_cart), label: Text(tr('New purchase')), onPressed: () async {
@@ -166,23 +170,23 @@ class _SupplierDetailState extends State<SupplierDetail> {
                 child: TabBarView(children: [
                   purchases.isEmpty
                       ? EmptyState(tr('No purchases yet'))
-                      : ListView(children: [
+                      : ListView(padding: kListPad, children: [
                           for (final p in purchases)
-                            ListTile(
+                            RowCard(
                               title: Text('${p['purchase_no']}${p['kind'] == 'return' ? ' (${tr('return')})' : ''}${p['status'] == 'cancelled' ? ' (${tr('cancelled')})' : ''}'),
-                              subtitle: Text('${p['date']}${p['supplier_invoice_no'] == null ? '' : ' · ${tr('Bill')} ${p['supplier_invoice_no']}'}'),
+                              subtitle: Text('${niceDate(p['date'])}${p['supplier_invoice_no'] == null ? '' : ' · ${tr('Bill')} ${p['supplier_invoice_no']}'}'),
                               trailing: Text(money(p['total_minor'] as int)),
                               onTap: () => _purchase(p),
                             ),
                         ]),
                   statement.isEmpty
                       ? EmptyState(tr('No transactions yet'))
-                      : ListView(children: [
+                      : ListView(padding: kListPad, children: [
                           for (final r in statement.reversed)
-                            ListTile(
+                            RowCard(
                               dense: true,
                               title: Text(tr((r['memo'] ?? '') as String)),
-                              subtitle: Text('${r['date']} · ${r['entry_no'] ?? ''}'),
+                              subtitle: Text('${niceDate(r['date'])} · ${r['entry_no'] ?? ''}'),
                               trailing: Text(money(r['balance_minor'] as int)),
                             ),
                         ]),
@@ -305,7 +309,7 @@ class _PurchaseFormState extends State<PurchaseForm> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.isReturn ? tr('Return to supplier') : tr('New purchase')} · ${widget.supplier['name']}')),
+      appBar: ZkAppBar(title: Text('${widget.isReturn ? tr('Return to supplier') : tr('New purchase')} · ${widget.supplier['name']}')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),

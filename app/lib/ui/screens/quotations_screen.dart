@@ -7,6 +7,7 @@ import '../../l10n/strings.dart';
 import '../../services/invoice_service.dart';
 import '../../services/quotation_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
 import '../doc_actions.dart';
 import '../line_editor.dart';
@@ -29,7 +30,7 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Quotations'))),
+      appBar: ZkAppBar(title: Text(tr('Quotations'))),
       floatingActionButton: app.can(Perm.quotationsManage) && !app.readOnly
           ? FloatingActionButton.extended(
               onPressed: () async {
@@ -41,25 +42,23 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
           : null,
       body: Column(children: [
         SearchBox(hint: tr('Search quotation no or customer'), onChanged: (v) => setState(() => q = v)),
-        Wrap(spacing: 8, children: [
-          ChoiceChip(label: Text(tr('All')), selected: status == null, onSelected: (_) => setState(() => status = null)),
-          for (final st in QuoteStatus.all)
-            ChoiceChip(label: Text(label(quoteStatusLabels, st)), selected: status == st, onSelected: (_) => setState(() => status = st)),
-        ]),
+        FilterRow<String?>(
+          options: {null: tr('All'), for (final st in QuoteStatus.all) st: label(quoteStatusLabels, st)},
+          selected: status,
+          onPick: (v) => setState(() => status = v),
+        ),
         Expanded(
           child: AsyncView<List<Map<String, Object?>>>(
             reloadToken: '$status|$q|$token',
             load: () => app.s.quotations.list(status: status, query: q),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No quotations'), icon: Icons.request_quote_outlined)
-                : ListView.separated(
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (c, i) {
+                : CardList(count: rows.length, builder: (c, i) {
                       final r = rows[i];
-                      return ListTile(
-                        title: Text('${r['quote_no']} · ${r['customer_name']}'),
-                        subtitle: Text('${r['date']} · ${tr('Valid until')} ${r['valid_until']}'),
+                      return RowCard(
+                        leading: SoftIcon(Icons.request_quote_rounded, color: statusColor(r['status'] as String?)),
+                        title: Text('${r['customer_name']}', maxLines: 1),
+                        subtitle: Text('${r['quote_no']} · ${niceDate(r['date'])} · ${tr('Valid until')} ${niceDate(r['valid_until'])}'),
                         trailing: TrailingInfo([
                           Text(money(r['total_minor'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
                           StatusChip(label(quoteStatusLabels, r['status']), color: statusColor(r['status'] as String?)),
@@ -147,7 +146,7 @@ class _QuotationFormState extends State<_QuotationForm> {
       err = errorText(x);
     }
     return Scaffold(
-      appBar: AppBar(title: Text('${e == null ? tr('New quotation') : e!['quote_no']} · ${widget.customer['name']}')),
+      appBar: ZkAppBar(title: Text('${e == null ? tr('New quotation') : e!['quote_no']} · ${widget.customer['name']}')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -221,7 +220,7 @@ class _QuotationDetailState extends State<QuotationDetail> {
         final st = q['status'] as String;
         final editable = (st == QuoteStatus.draft || st == QuoteStatus.sent) && app.can(Perm.quotationsManage) && !app.readOnly;
         return Scaffold(
-          appBar: AppBar(title: Text(q['quote_no'] as String), actions: [
+          appBar: ZkAppBar(title: Text(q['quote_no'] as String), actions: [
             IconButton(tooltip: tr('Print / PDF / WhatsApp'), icon: const Icon(Icons.print), onPressed: () => _share(q)),
             if (app.can(Perm.quotationsManage) && !app.readOnly)
               IconButton(
@@ -238,7 +237,7 @@ class _QuotationDetailState extends State<QuotationDetail> {
               title: q['customer_name'] as String,
               trailing: StatusChip(label(quoteStatusLabels, st), color: statusColor(st)),
               children: [
-                KV(tr('Date'), q['date'] as String),
+                KV(tr('Date'), niceDate(q['date'])),
                 KV(tr('Valid until'), q['valid_until'] as String),
                 KV(tr('Work details'), q['service_details'] as String?),
                 if (q['approval_note'] != null) KV(tr('Customer decision'), '${q['approval_note']} (${q['approved_by_name'] ?? ''})'),

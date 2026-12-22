@@ -12,10 +12,12 @@ class DashboardData {
   final int? receivedToday, expensesToday, outstanding, availableCash, monthProfit;
   final int lowStock, warrantyReminders, maintenanceDue;
   final List<Map<String, Object?>> nextBookings;
+  /// Money received from customers on each of the last 7 days, oldest first. Null without finance access.
+  final List<(String, int)>? week;
   DashboardData({required this.todaysJobs, required this.pendingJobs, required this.completedToday, required this.overdueJobs,
       required this.upcomingBookings, this.receivedToday, this.expensesToday, this.outstanding, this.availableCash,
       this.monthProfit, required this.lowStock, required this.warrantyReminders, required this.maintenanceDue,
-      required this.nextBookings});
+      required this.nextBookings, this.week});
 }
 
 /// Figures for the home screen. Money figures are only returned to users who
@@ -59,9 +61,17 @@ class DashboardService extends Service {
         ORDER BY a.start_at LIMIT 5''', upcomingArgs);
 
     int? received, expenses, outstanding, cash, profit;
+    List<(String, int)>? week;
     if (s == null || s.can(Perm.financeView)) {
       received = await _count('''SELECT COALESCE(SUM(amount_minor),0) FROM payments
           WHERE direction = 'in' AND party_type = 'customer' AND voided = 0 AND date = ?''', [today]);
+      final first = addDays(today, -6);
+      final byDay = {
+        for (final r in await db.rawQuery('''SELECT date, SUM(amount_minor) AS total FROM payments
+            WHERE direction = 'in' AND party_type = 'customer' AND voided = 0 AND date BETWEEN ? AND ? GROUP BY date''', [first, today]))
+          r['date'] as String: (r['total'] as num).toInt(),
+      };
+      week = [for (var i = 0; i < 7; i++) (addDays(first, i), byDay[addDays(first, i)] ?? 0)];
       expenses = await _count('''SELECT COALESCE(SUM(l.debit_minor - l.credit_minor),0) FROM journal_lines l
           JOIN ledger_accounts a ON a.id = l.account_id JOIN journal_entries e ON e.id = l.entry_id
           WHERE a.kind = 'expense' AND a.subtype != 'cogs' AND e.date = ?''', [today]);
@@ -81,7 +91,7 @@ class DashboardService extends Service {
     return DashboardData(todaysJobs: todaysJobs, pendingJobs: pending, completedToday: completedToday, overdueJobs: overdue,
         upcomingBookings: upcoming, receivedToday: received, expensesToday: expenses, outstanding: outstanding,
         availableCash: cash, monthProfit: profit, lowStock: low, warrantyReminders: warranty, maintenanceDue: maint,
-        nextBookings: next);
+        nextBookings: next, week: week);
   }
 
   static String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

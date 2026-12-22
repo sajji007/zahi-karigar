@@ -14,7 +14,7 @@ class AppDatabase {
   final String path;
   AppDatabase._(this.db, this.path);
 
-  static const appVersion = '1.3.0';
+  static const appVersion = '1.4.0';
 
   /// [factory] is sqflite's factory on Android or the FFI factory on Windows
   /// and in tests. Pass [inMemoryDatabasePath] for tests.

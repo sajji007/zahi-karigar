@@ -7,7 +7,10 @@ import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../../services/report_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 import '../doc_actions.dart';
 
 const reportNames = {
@@ -28,6 +31,14 @@ const reportIcons = {
   'salary_commission': Icons.badge, 'audit': Icons.policy,
 };
 
+/// Report groups: title, colour, reports.
+const _groups = <(String, Color, List<String>)>[
+  ('Sales', ZkColors.orange, ['sales_daily', 'sales_monthly', 'sales_annual', 'category_revenue', 'service_profitability']),
+  ('Money', ZkColors.green2, ['profit_loss', 'income_expense', 'cash_flow', 'customer_outstanding', 'supplier_outstanding']),
+  ('Work', ZkColors.blue, ['pending_jobs', 'job_completion', 'technician_performance', 'warranty_claims']),
+  ('Stock and staff', Color(0xFF7C4DFF), ['inventory', 'low_stock', 'purchases', 'salary_commission', 'audit']),
+];
+
 class ReportsScreen extends StatelessWidget {
   const ReportsScreen({super.key});
   @override
@@ -39,16 +50,31 @@ class ReportsScreen extends StatelessWidget {
       return true;
     }).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Reports'))),
-      body: ListView(children: [
-        for (final k in keys)
-          ListTile(
-            leading: Icon(reportIcons[k]),
-            title: Text(label(reportNames, k)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openPage(context, ReportView(reportKey: k)),
-          ),
-      ]),
+      appBar: ZkAppBar(title: Text(tr('Reports'))),
+      body: LayoutBuilder(
+        builder: (c, box) {
+          final cols = box.maxWidth >= 900 ? 3 : box.maxWidth >= 600 ? 2 : 1;
+          return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 28), children: [
+            for (final (name, color, list) in _groups)
+              if (list.any(keys.contains)) ...[
+                SectionTitle(tr(name)),
+                Wrap(spacing: 12, children: [
+                  for (final k in list.where(keys.contains))
+                    SizedBox(
+                      width: (box.maxWidth - 24 - 12 * (cols - 1)) / cols - .01,
+                      child: RowCard(
+                        dense: true,
+                        leading: SoftIcon(reportIcons[k] ?? Icons.bar_chart_rounded, color: color, size: 42),
+                        title: Text(label(reportNames, k)),
+                        trailing: Icon(Icons.chevron_right_rounded, color: ZkColors.of(context).sub),
+                        onTap: () => openPage(context, ReportView(reportKey: k)),
+                      ),
+                    ),
+                ]),
+              ],
+          ]);
+        },
+      ),
     );
   }
 }
@@ -92,7 +118,7 @@ class _ReportViewState extends State<ReportView> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text(label(reportNames, widget.reportKey))),
+      appBar: ZkAppBar(title: Text(label(reportNames, widget.reportKey))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(8),
@@ -101,7 +127,7 @@ class _ReportViewState extends State<ReportView> {
               ChoiceChip(label: Text(tr(p.value)), selected: preset == p.key, onSelected: (_) => setState(() => _apply(p.key))),
             ActionChip(
               avatar: const Icon(Icons.date_range, size: 18),
-              label: Text('$from → $to'),
+              label: Text(from == to ? niceDate(from) : '${niceDate(from)} – ${niceDate(to)}'),
               onPressed: () async {
                 final a = await pickDateKey(context, initial: from);
                 if (a == null || !context.mounted) return;

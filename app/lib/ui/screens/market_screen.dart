@@ -8,6 +8,7 @@ import '../../l10n/strings.dart';
 import '../../services/base.dart';
 import '../../services/marketplace_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
 import '../notifications.dart';
 import '../kit.dart';
@@ -44,7 +45,7 @@ class _MarketScreenState extends State<MarketScreen> {
     final app = context.watch<AppState>();
     final m = app.s.marketplace;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Online orders')), actions: [
+      appBar: ZkAppBar(title: Text(tr('Online orders')), actions: [
         IconButton(tooltip: tr('Refresh'), icon: const Icon(Icons.refresh), onPressed: _reload),
       ]),
       body: AsyncView<bool>(
@@ -271,7 +272,7 @@ class _MarketBookingPageState extends State<MarketBookingPage> {
     final app = context.watch<AppState>();
     final m = app.s.marketplace;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Online order'))),
+      appBar: ZkAppBar(title: Text(tr('Online order'))),
       body: AsyncView<(Map<String, dynamic>, String?)>(
         reloadToken: token,
         load: () async => (await m.booking(widget.id), await m.linkedJob(widget.id)),

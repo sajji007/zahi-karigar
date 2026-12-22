@@ -10,6 +10,7 @@ import '../../data/database.dart';
 import '../../l10n/strings.dart';
 import '../../platform/platform.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
 import 'reports_screen.dart';
 
@@ -47,7 +48,7 @@ class SettingsScreen extends StatelessWidget {
     final canSet = app.can(Perm.settings) && !app.readOnly;
     final lic = app.license;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Settings'))),
+      appBar: ZkAppBar(title: Text(tr('Settings'))),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         SectionCard(title: tr('Language and look'), children: [
           Row(children: [
@@ -117,7 +118,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _tile(BuildContext context, IconData icon, String title, VoidCallback? onTap) => ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Icon(icon),
+        leading: SoftIcon(icon, size: 40),
         title: Text(tr(title)),
         trailing: onTap == null ? null : const Icon(Icons.chevron_right),
         enabled: onTap != null,
@@ -356,7 +357,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Service categories'))),
+      appBar: ZkAppBar(title: Text(tr('Service categories'))),
       floatingActionButton: FloatingActionButton.extended(
           icon: const Icon(Icons.add), label: Text(tr('Add category')), onPressed: () => _edit(null)),
       body: AsyncView<List<Map<String, Object?>>>(
@@ -431,7 +432,7 @@ class _UsersPageState extends State<UsersPage> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Users'))),
+      appBar: ZkAppBar(title: Text(tr('Users'))),
       floatingActionButton: context.read<AppState>().readOnly
           ? null
           : FloatingActionButton.extended(icon: const Icon(Icons.person_add), label: Text(tr('Add user')), onPressed: _add),
@@ -550,7 +551,7 @@ class _UserOverridesPageState extends State<UserOverridesPage> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text('${tr('Permissions')}: ${widget.name}')),
+      appBar: ZkAppBar(title: Text('${tr('Permissions')}: ${widget.name}')),
       body: AsyncView<(Map<String, bool>, Set<String>)>(
         reloadToken: token,
         load: () async => (await s.auth.userOverrides(widget.userId), await s.auth.effectivePermissions(widget.userId)),
@@ -594,7 +595,7 @@ class _RolesPageState extends State<RolesPage> {
   Widget build(BuildContext context) {
     final s = svc(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Roles and permissions'))),
+      appBar: ZkAppBar(title: Text(tr('Roles and permissions'))),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: Text(tr('New role')),
@@ -650,7 +651,7 @@ class _RoleEditorState extends State<RoleEditor> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name), actions: [
+      appBar: ZkAppBar(title: Text(widget.name), actions: [
         TextButton(
           onPressed: perms == null
               ? null
@@ -694,7 +695,7 @@ class _LicensePageState extends State<LicensePage> {
     final s = app.s;
     final lic = app.license;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Licence'))),
+      appBar: ZkAppBar(title: Text(tr('Licence'))),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         if (lic != null)
           SectionCard(title: tr('Current status'), children: [

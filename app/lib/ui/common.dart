@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import '../services/services.dart';
 import 'app_state.dart';
 import 'kit.dart';
+import 'theme.dart';
 
 AppState appOf(BuildContext c) => c.read<AppState>();
 Services svc(BuildContext c) => c.read<AppState>().s;
@@ -193,7 +194,10 @@ class EmptyState extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 56, color: Theme.of(context).colorScheme.outline),
+            Container(
+              width: 92, height: 92,
+              decoration: BoxDecoration(color: ZkColors.orange.withValues(alpha: .10), shape: BoxShape.circle),
+              child: Icon(icon, size: 44, color: ZkColors.orange)),
             const Gap(),
             Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
             if (action != null) ...[const Gap(), action!],
@@ -235,11 +239,14 @@ class KV extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 150, child: Text(k, style: TextStyle(color: Theme.of(context).colorScheme.outline))),
-          Expanded(child: Text(v == null || v!.isEmpty ? '-' : v!, style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null)),
+          SizedBox(width: 140, child: Text(k, style: TextStyle(color: ZkColors.of(context).sub, fontSize: 14))),
+          Expanded(child: Text(v == null || v!.isEmpty ? '-' : v!, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600))),
         ]),
       );
 }
+
+/// A detail row, or nothing when there is no value, so pages show only what was filled in.
+Widget kvIf(String k, String? v, {bool bold = false}) => v == null || v.trim().isEmpty ? const SizedBox.shrink() : KV(k, v, bold: bold);
 
 class StatTile extends StatelessWidget {
   final String label;
@@ -303,10 +310,10 @@ class StatusChip extends StatelessWidget {
 }
 
 Color statusColor(String? s) => switch (s) {
-      'completed' || 'delivered' || 'paid' || 'approved' || 'active' => Colors.green.shade700,
-      'cancelled' || 'void' || 'rejected' || 'expired' => Colors.red.shade700,
-      'waiting_parts' || 'approval_pending' || 'quotation_pending' || 'partially_paid' || 'sent' => Colors.orange.shade800,
-      _ => Colors.blue.shade700,
+      'completed' || 'delivered' || 'paid' || 'approved' || 'active' => ZkColors.green2,
+      'cancelled' || 'void' || 'rejected' || 'expired' => ZkColors.red,
+      'waiting_parts' || 'approval_pending' || 'quotation_pending' || 'partially_paid' || 'sent' => ZkColors.amber2,
+      _ => ZkColors.blue,
     };
 
 class SearchBox extends StatelessWidget {
@@ -319,7 +326,8 @@ class SearchBox extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
         child: TextField(
           autofocus: autofocus,
-          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint, isDense: true),
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: hint, isDense: true, fillColor: ZkColors.of(context).card,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13)),
           onChanged: onChanged,
         ),
       );
@@ -343,7 +351,10 @@ class _FormPageState extends State<FormPage> {
   final _key = GlobalKey<FormState>();
   bool _busy = false;
   Future<void> _save() async {
-    if (!_key.currentState!.validate()) return;
+    if (!_key.currentState!.validate()) {
+      toast(context, tr('Please check the fields marked in red.'), error: true);
+      return;
+    }
     setState(() => _busy = true);
     final ok = await widget.onSave();
     if (mounted) setState(() => _busy = false);

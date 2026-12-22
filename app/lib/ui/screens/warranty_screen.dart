@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/permissions.dart';
 import '../../l10n/strings.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
 import '../doc_actions.dart';
 import 'customers_screen.dart';
@@ -28,9 +29,9 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
     return DefaultTabController(
       length: 5,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ZkAppBar(
           title: Text(tr('Warranty & service')),
-          bottom: TabBar(isScrollable: true, tabs: [
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
             Tab(text: tr('Active')), Tab(text: tr('Expiring in 30 days')), Tab(text: tr('Expired')), Tab(text: tr('Claims')), Tab(text: tr('Service due')),
           ]),
         ),
@@ -50,11 +51,11 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
               load: () => s.warranty.list(filter: f),
               builder: (c, rows) => rows.isEmpty
                   ? EmptyState(tr('Nothing here'), icon: Icons.verified_outlined)
-                  : ListView(children: [
+                  : ListView(padding: kListPad, children: [
                       for (final w in rows)
-                        ListTile(
+                        RowCard(
                           title: Text('${w['description']} · ${w['customer_name']}'),
-                          subtitle: Text('${w['certificate_no'] ?? ''} · ${w['start_date']} → ${w['end_date']}'
+                          subtitle: Text('${w['certificate_no'] ?? ''} · ${niceDate(w['start_date'])} – ${niceDate(w['end_date'])}'
                               '${(w['claims'] as int) > 0 ? ' · ${tr('Claims')}: ${w['claims']}' : ''}'),
                           trailing: Text(label(warrantyKindLabels, w['kind'])),
                           onTap: () async {
@@ -69,11 +70,11 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
             load: () => s.warranty.claims(),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No warranty claims'))
-                : ListView(children: [
+                : ListView(padding: kListPad, children: [
                     for (final r in rows)
-                      ListTile(
+                      RowCard(
                         title: Text('${r['customer_name']} · ${r['description']}'),
-                        subtitle: Text('${r['date']} · ${r['issue']}${r['job_no'] == null ? '' : ' · ${r['job_no']}'}${r['resolution'] == null ? '' : '\n${r['resolution']}'}'),
+                        subtitle: Text('${niceDate(r['date'])} · ${r['issue']}${r['job_no'] == null ? '' : ' · ${r['job_no']}'}${r['resolution'] == null ? '' : '\n${r['resolution']}'}'),
                         trailing: StatusChip(tr(r['status'] == 'open' ? 'Open' : r['status'] == 'resolved' ? 'Resolved' : 'Rejected'),
                             color: r['status'] == 'open' ? Colors.orange : r['status'] == 'resolved' ? Colors.green : Colors.grey),
                         onTap: r['status'] != 'open' || !app.can(Perm.warrantyManage) || app.readOnly
@@ -99,11 +100,11 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
             load: () => s.warranty.maintenanceDue(days: 14),
             builder: (c, rows) => rows.isEmpty
                 ? EmptyState(tr('No equipment due for service in the next 14 days'))
-                : ListView(children: [
+                : ListView(padding: kListPad, children: [
                     for (final e in rows)
-                      ListTile(
+                      RowCard(
                         title: Text('${e['name']} · ${e['customer_name']}'),
-                        subtitle: Text('${tr('Next service')}: ${e['next_service_date']}'),
+                        subtitle: Text('${tr('Next service')}: ${niceDate(e['next_service_date'])}'),
                         trailing: Wrap(children: [
                           IconButton(
                             tooltip: tr('WhatsApp reminder'),

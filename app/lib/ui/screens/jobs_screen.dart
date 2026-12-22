@@ -14,7 +14,10 @@ import '../../core/errors.dart';
 import '../../services/booking_service.dart';
 import '../../services/job_service.dart';
 import '../app_state.dart';
+import '../cards.dart';
 import '../common.dart';
+import '../kit.dart';
+import '../theme.dart';
 import '../doc_actions.dart';
 import '../line_editor.dart';
 import 'customers_screen.dart';
@@ -40,55 +43,39 @@ class _JobsScreenState extends State<JobsScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final today = app.s.ctx.clock.today();
+    // On phones the round + in the bottom bar already makes a new job.
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Jobs'))),
-      floatingActionButton: app.can(Perm.jobsCreate) && !app.readOnly
+      appBar: ZkAppBar(title: Text(tr('Jobs'))),
+      floatingActionButton: wide && app.can(Perm.jobsCreate) && !app.readOnly
           ? FloatingActionButton.extended(
               onPressed: () async {
                 await openNewJob(context);
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               },
-              icon: const Icon(Icons.add_task),
+              icon: const Icon(Icons.add_task_rounded),
               label: Text(tr('New job')))
           : null,
       body: Column(children: [
         SearchBox(hint: tr('Search job no, customer, phone or serial'), onChanged: (v) => setState(() => q = v)),
-        SizedBox(
-          height: 48,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-            for (final f in jobFilters.entries)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: ChoiceChip(label: Text(tr(f.value)), selected: filter == f.key, onSelected: (_) => setState(() => filter = f.key)),
-              ),
-          ]),
+        FilterRow<String>(
+          options: {for (final f in jobFilters.entries) f.key: tr(f.value)},
+          selected: filter,
+          onPick: (f) => setState(() => filter = f),
         ),
         Expanded(
           child: AsyncView<List<Map<String, Object?>>>(
             reloadToken: '$filter|$q|$token',
             load: () => app.s.jobs.list(filter: filter, query: q),
             builder: (c, rows) => rows.isEmpty
-                ? EmptyState(tr('No jobs here'), icon: Icons.build_circle_outlined)
-                : ListView.separated(
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (c, i) {
-                      final j = rows[i];
-                      return ListTile(
-                        title: Text('${j['job_no']} · ${j['customer_name']}'),
-                        subtitle: Text([
-                          j['equipment_name'] ?? j['service_type'],
-                          j['reported_fault'],
-                          if (j['technician_name'] != null) '${tr('Technician')}: ${j['technician_name']}',
-                          if (j['expected_date'] != null) '${tr('Due')}: ${j['expected_date']}',
-                        ].whereType<String>().where((e) => e.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-                        trailing: StatusChip(label(jobStatusLabels, j['status']), color: statusColor(j['status'] as String?)),
-                        onTap: () async {
-                          await openPage(context, JobDetail(id: j['id'] as String));
-                          setState(() => token++);
-                        },
-                      );
-                    },
+                ? EmptyState(tr('No jobs here'), icon: Icons.home_repair_service_rounded)
+                : CardList(
+                    count: rows.length,
+                    builder: (c, i) => JobCard(rows[i], today: today, onTap: () async {
+                      await openPage(context, JobDetail(id: rows[i]['id'] as String));
+                      if (mounted) setState(() => token++);
+                    }),
                   ),
           ),
         ),
@@ -157,90 +144,157 @@ Future<String?> openJobForm(BuildContext context, {required String customerId, M
         return result != null;
       },
       fields: (ctx) => [
-        StatefulBuilder(builder: (ctx, setS) => Column(children: [
-              dropdown<String>(label: tr('Job type'), value: jobType, items: {for (final t in JobType.all) t: label(jobTypeLabels, t)},
-                  onChanged: (x) => setS(() => jobType = x!)),
-              const Gap(),
-              if (jobType == JobType.visit && addrs.isNotEmpty) ...[
+        StatefulBuilder(builder: (ctx, setS) {
+          final cat = cats.where((k) => k['id'] == categoryId).firstOrNull;
+          final problems = (cat == null ? null : jobProblems[serviceKey(cat['name_en'] as String)]) ?? generalProblems;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final t in JobType.all)
+                ChoiceBox(label(jobTypeLabels, t),
+                    icon: t == JobType.visit ? Icons.home_rounded : t == JobType.workshop ? Icons.storefront_rounded : Icons.support_agent_rounded,
+                    selected: jobType == t, onTap: () => setS(() => jobType = t)),
+            ]),
+            if (jobType == JobType.visit) ...[
+              const Gap(14),
+              if (addrs.isNotEmpty) ...[
                 dropdown<String>(label: tr('Visit address'), value: addressId,
                     items: {for (final a in addrs) a['id'] as String: a['address'] as String}, onChanged: (x) => setS(() => addressId = x)),
-                const Gap(),
+                const Gap(14),
               ],
-              if (jobType == JobType.visit) textField(c['location_text']!, tr('Location / landmark')),
-            ])),
-        dropdown<String>(label: tr('Service category'), value: categoryId,
-            items: {for (final k in cats) k['id'] as String: trName(k, en: 'name_en', ur: 'name_ur')}, onChanged: (x) => categoryId = x),
-        textField(c['service_type']!, tr('Service (e.g. gas filling, motor rewinding)')),
-        if (eqs.isNotEmpty)
-          dropdown<String>(label: tr('Customer equipment (optional)'), value: equipmentId,
-              items: {for (final e in eqs) e['id'] as String: [e['name'], e['brand'], e['model']].whereType<String>().join(' · ')},
-              onChanged: (x) {
-                equipmentId = x;
-                final e = eqs.firstWhere((e) => e['id'] == x);
-                c['equipment_name']!.text = (e['name'] ?? '') as String;
-                c['brand']!.text = (e['brand'] ?? '') as String;
-                c['model']!.text = (e['model'] ?? '') as String;
-                c['serial_no']!.text = (e['serial_no'] ?? '') as String;
-              }),
-        textField(c['equipment_name']!, tr('Equipment / item')),
-        Row(children: [
-          Expanded(child: textField(c['brand']!, tr('Brand'))),
-          const Gap(),
-          Expanded(child: textField(c['model']!, tr('Model'))),
-        ]),
-        textField(c['serial_no']!, tr('Serial number')),
-        textField(c['reported_fault']!, tr('Problem reported by customer'), maxLines: 2),
-        textField(c['inspection_notes']!, tr('Inspection notes'), maxLines: 2),
-        textField(c['required_work']!, tr('Work required'), maxLines: 2),
-        textField(c['customer_instructions']!, tr('Customer instructions'), maxLines: 2),
-        dropdown<String>(label: tr('Priority'), value: priority,
-            items: {'low': tr('Low'), 'normal': tr('Normal'), 'high': tr('High'), 'urgent': tr('Urgent')}, onChanged: (x) => priority = x!),
+              textField(c['location_text']!, tr('Location / landmark')),
+            ],
+            const Gap(14),
+            dropdown<String>(label: tr('Service category'), value: categoryId,
+                items: {for (final k in cats) k['id'] as String: trName(k, en: 'name_en', ur: 'name_ur')}, onChanged: (x) => setS(() => categoryId = x)),
+            if (eqs.isNotEmpty) ...[
+              const Gap(14),
+              dropdown<String>(label: tr('Customer equipment (optional)'), value: equipmentId,
+                  items: {for (final e in eqs) e['id'] as String: [e['name'], e['brand'], e['model']].whereType<String>().join(' · ')},
+                  onChanged: (x) {
+                    equipmentId = x;
+                    final e = eqs.firstWhere((e) => e['id'] == x);
+                    c['equipment_name']!.text = (e['name'] ?? '') as String;
+                    c['brand']!.text = (e['brand'] ?? '') as String;
+                    c['model']!.text = (e['model'] ?? '') as String;
+                    c['serial_no']!.text = (e['serial_no'] ?? '') as String;
+                  }),
+            ],
+            const Gap(14),
+            textField(c['equipment_name']!, tr('Equipment / item')),
+            const Gap(14),
+            textField(c['reported_fault']!, tr('Problem reported by customer'), maxLines: 2),
+            const Gap(10),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final x in problems)
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 18, color: ZkColors.orange),
+                  label: Text(tr(x)),
+                  onPressed: () {
+                    final f = c['reported_fault']!;
+                    if (f.text.contains(tr(x))) return;
+                    f.text = f.text.trim().isEmpty ? tr(x) : '${f.text.trim()}${L10n.isUrdu ? '،' : ','} ${tr(x)}';
+                  },
+                ),
+            ]),
+          ]);
+        }),
+        _DateField(controller: c['expected_date']!, label: tr('Expected completion date'), today: s.ctx.clock.today()),
+        MoneyField(controller: labour, label: tr('Labour charges')),
         if (techs.isNotEmpty)
           dropdown<String?>(label: tr('Technician'), value: techId,
               items: {null: tr('Not assigned'), for (final t in techs) t['id'] as String: t['name'] as String}, onChanged: (x) => techId = x),
-        _DateField(controller: c['expected_date']!, label: tr('Expected completion date')),
-        _DateField(controller: c['scheduled_at']!, label: tr('Visit / appointment time'), withTime: true),
-        MoneyField(controller: est, label: tr('Estimated cost')),
-        Row(children: [
-          Expanded(child: MoneyField(controller: labour, label: tr('Labour charges'))),
-          const Gap(),
-          Expanded(child: MoneyField(controller: transport, label: tr('Transport charges'))),
-        ]),
-        MoneyField(controller: discount, label: tr('Discount')),
-        textField(warranty, tr('Warranty (days)'), keyboard: TextInputType.number),
+        MoreFields(
+          startOpen: existing != null,
+          checks: [
+            for (final m in [est, transport, discount]) (_) => m.text.trim().isEmpty || (Money.tryParse(m.text) ?? -1) >= 0 ? null : 'bad',
+          ],
+          children: [
+            _DateField(controller: c['scheduled_at']!, label: tr('Visit / appointment time'), withTime: true),
+            dropdown<String>(label: tr('Priority'), value: priority,
+                items: {'low': tr('Low'), 'normal': tr('Normal'), 'high': tr('High'), 'urgent': tr('Urgent')}, onChanged: (x) => priority = x!),
+            textField(c['service_type']!, tr('Service (e.g. gas filling, motor rewinding)')),
+            Row(children: [
+              Expanded(child: textField(c['brand']!, tr('Brand'))),
+              const Gap(),
+              Expanded(child: textField(c['model']!, tr('Model'))),
+            ]),
+            textField(c['serial_no']!, tr('Serial number')),
+            textField(c['inspection_notes']!, tr('Inspection notes'), maxLines: 2),
+            textField(c['required_work']!, tr('Work required'), maxLines: 2),
+            textField(c['customer_instructions']!, tr('Customer instructions'), maxLines: 2),
+            MoneyField(controller: est, label: tr('Estimated cost')),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: MoneyField(controller: transport, label: tr('Transport charges'))),
+              const Gap(),
+              Expanded(child: MoneyField(controller: discount, label: tr('Discount'))),
+            ]),
+            textField(warranty, tr('Warranty (days)'), keyboard: TextInputType.number),
+          ],
+        ),
       ],
     ),
   );
   return ok == true ? result : null;
 }
 
-class _DateField extends StatelessWidget {
+/// Shows a date the easy way ("12 Dec 2026"); [controller] keeps the stored form (2026-12-12).
+class _DateField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final bool withTime;
-  const _DateField({required this.controller, required this.label, this.withTime = false});
+  /// When given, Today and Tomorrow show as one-tap choices.
+  final String? today;
+  const _DateField({required this.controller, required this.label, this.withTime = false, this.today});
   @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: controller,
-        readOnly: true,
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: controller.text.isEmpty ? const Icon(Icons.event) : IconButton(icon: const Icon(Icons.clear), onPressed: () => controller.clear()),
+  State<_DateField> createState() => _DateFieldState();
+}
+
+class _DateFieldState extends State<_DateField> {
+  late final shown = TextEditingController(text: niceDate(widget.controller.text));
+
+  void _set(String v) => setState(() {
+        widget.controller.text = v;
+        shown.text = niceDate(v);
+      });
+
+  @override
+  void dispose() {
+    shown.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final cur = widget.controller.text.length >= 10 ? widget.controller.text.substring(0, 10) : null;
+    final d = await pickDateKey(context, initial: cur);
+    if (d == null) return;
+    if (!widget.withTime) return _set(d);
+    if (!mounted) return;
+    final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 10, minute: 0));
+    if (t == null) return;
+    _set('${d}T${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextFormField(
+          controller: shown,
+          readOnly: true,
+          decoration: InputDecoration(
+            labelText: widget.label,
+            suffixIcon: shown.text.isEmpty
+                ? const Icon(Icons.event_rounded)
+                : IconButton(tooltip: tr('Clear'), icon: const Icon(Icons.close_rounded), onPressed: () => _set('')),
+          ),
+          onTap: _pick,
         ),
-        onTap: () async {
-          final cur = controller.text.length >= 10 ? controller.text.substring(0, 10) : null;
-          final d = await pickDateKey(context, initial: cur);
-          if (d == null) return;
-          if (!withTime) {
-            controller.text = d;
-            return;
-          }
-          if (!context.mounted) return;
-          final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 10, minute: 0));
-          if (t == null) return;
-          controller.text = '${d}T${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-        },
-      );
+        if (widget.today != null) ...[
+          const Gap(8),
+          Wrap(spacing: 8, children: [
+            for (final (name, day) in [(tr('Today'), widget.today!), (tr('Tomorrow'), addDays(widget.today!, 1))])
+              ChoiceChip(label: Text(name), selected: widget.controller.text == day, onSelected: (_) => _set(day)),
+          ]),
+        ],
+      ]);
 }
 
 class JobDetail extends StatefulWidget {
@@ -266,7 +320,7 @@ class _JobDetailState extends State<JobDetail> {
         final closed = JobStatus.closed.contains(status);
         final canEdit = app.can(Perm.jobsEdit) && !app.readOnly;
         return Scaffold(
-          appBar: AppBar(
+          appBar: ZkAppBar(
             title: Text('${j['job_no']}'),
             actions: [
               if (canEdit && !closed)
@@ -293,28 +347,27 @@ class _JobDetailState extends State<JobDetail> {
               ),
             ],
           ),
-          body: ListView(padding: const EdgeInsets.all(12), children: [
+          body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 28), children: [
+            _head(j),
+            if (canEdit) _nextStep(j),
             SectionCard(
-              title: '${j['customer_name']}',
-              trailing: StatusChip(label(jobStatusLabels, status), color: statusColor(status)),
+              title: tr('Details'),
               children: [
-                KV(tr('Customer ID'), j['customer_code'] as String?),
-                KV(tr('Mobile'), j['customer_phone'] as String?),
-                KV(tr('Job type'), label(jobTypeLabels, j['job_type'])),
-                KV(tr('Category'), j['category_name'] == null ? null : (L10n.isUrdu && j['category_name_ur'] != null ? j['category_name_ur'] : j['category_name']) as String),
-                KV(tr('Service'), j['service_type'] as String?),
-                KV(tr('Address'), (j['address_text'] ?? j['location_text']) as String?),
-                KV(tr('Equipment'), [j['equipment_name'], j['brand'], j['model']].whereType<String>().join(' · ')),
-                KV(tr('Serial number'), j['serial_no'] as String?),
-                KV(tr('Problem'), j['reported_fault'] as String?),
-                KV(tr('Inspection notes'), j['inspection_notes'] as String?),
-                KV(tr('Work required'), j['required_work'] as String?),
-                KV(tr('Customer instructions'), j['customer_instructions'] as String?),
-                KV(tr('Booked on'), j['booking_date'] as String?),
-                KV(tr('Visit time'), (j['scheduled_at'] as String?)?.replaceAll('T', ' ')),
-                KV(tr('Expected completion'), j['expected_date'] as String?),
-                KV(tr('Technician'), (j['technician_name'] ?? tr('Not assigned')) as String),
-                KV(tr('Warranty (days)'), '${j['warranty_days']}'),
+                kvIf(tr('Job type'), label(jobTypeLabels, j['job_type'])),
+                kvIf(tr('Category'), j['category_name'] == null ? null : (L10n.isUrdu && j['category_name_ur'] != null ? j['category_name_ur'] : j['category_name']) as String),
+                kvIf(tr('Service'), j['service_type'] as String?),
+                kvIf(tr('Address'), _address(j)),
+                kvIf(tr('Equipment'), [j['equipment_name'], j['brand'], j['model']].whereType<String>().join(' · ')),
+                kvIf(tr('Serial number'), j['serial_no'] as String?),
+                kvIf(tr('Problem'), j['reported_fault'] as String?),
+                kvIf(tr('Inspection notes'), j['inspection_notes'] as String?),
+                kvIf(tr('Work required'), j['required_work'] as String?),
+                kvIf(tr('Customer instructions'), j['customer_instructions'] as String?),
+                kvIf(tr('Booked on'), niceDate(j['booking_date'])),
+                kvIf(tr('Visit time'), niceDate(j['scheduled_at'])),
+                kvIf(tr('Expected completion'), niceDate(j['expected_date'])),
+                kvIf(tr('Technician'), (j['technician_name'] ?? tr('Not assigned')) as String),
+                if ((j['warranty_days'] as int? ?? 0) > 0) KV(tr('Warranty (days)'), '${j['warranty_days']}'),
                 if (j['cancel_reason'] != null) KV(tr('Cancel reason'), j['cancel_reason'] as String),
                 if (j['invoice_no'] != null) KV(tr('Invoice'), '${j['invoice_no']} (${label(invoiceStatusLabels, j['invoice_status'])})'),
               ],
@@ -330,15 +383,94 @@ class _JobDetailState extends State<JobDetail> {
     );
   }
 
+  static String? _address(Map<String, Object?> j) {
+    final a = [j['address_text'], j['location_text']].whereType<String>().where((e) => e.trim().isNotEmpty).join(', ');
+    return a.isEmpty ? null : a;
+  }
+
+  /// Who the job is for, where it stands, and the ways to reach the customer.
+  Widget _head(Map<String, Object?> j) {
+    final z = ZkColors.of(context);
+    final status = j['status'] as String;
+    final due = dueInfo(j, svc(context).ctx.clock.today());
+    final phone = j['customer_phone'] as String?;
+    final address = _address(j);
+    final what = [j['equipment_name'] ?? j['service_type'], j['reported_fault']]
+        .whereType<String>().where((e) => e.isNotEmpty).join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Raised(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            SoftIcon(jobIcon(j), color: statusColor(status), size: 54),
+            const Gap(),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${j['customer_name']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: z.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+                if (what.isNotEmpty) Text(what, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: z.sub)),
+              ]),
+            ),
+          ]),
+          const Gap(10),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            Pill(label(jobStatusLabels, status), statusColor(status)),
+            if (due != null) Pill(due.$1, due.$2, icon: Icons.schedule_rounded),
+          ]),
+          if (status != JobStatus.cancelled) ...[const Gap(16), JobSteps(status)],
+          const Gap(14),
+          ContactRow([
+            ContactAction(Icons.call_rounded, ZkColors.blue, tr('Call'), onTap: phone == null ? null : () => callPhone(context, phone)),
+            ContactAction(Icons.chat_rounded, ZkColors.green, tr('WhatsApp'),
+                onTap: phone == null ? null : () => chatWhatsApp(context, (j['customer_whatsapp'] as String?) ?? phone)),
+            ContactAction(Icons.map_rounded, ZkColors.orange, tr('Map'), onTap: address == null ? null : () => openMap(context, address)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  /// One big button for what normally comes next.
+  Widget _nextStep(Map<String, Object?> j) {
+    final app = appOf(context);
+    final s = svc(context);
+    final status = j['status'] as String;
+    Future<void> move(String to) async {
+      await guard(context, () => s.jobs.changeStatus(widget.id, to), success: tr('Status changed'));
+      if (mounted) refresh();
+    }
+
+    final (String, IconData, Future<void> Function())? step = switch (status) {
+      JobStatus.delivered || JobStatus.cancelled => null,
+      JobStatus.inProgress || JobStatus.waitingParts => (tr('Work is finished'), Icons.task_alt_rounded, () => move(JobStatus.completed)),
+      JobStatus.completed when j['invoice_id'] == null && app.can(Perm.invoicesCreate) => (
+          tr('Make the bill'),
+          Icons.receipt_long_rounded,
+          () async {
+            final id = await openInvoiceForm(context, jobId: widget.id);
+            if (id != null && mounted) await openPage(context, InvoiceDetail(id: id));
+            if (mounted) refresh();
+          }
+        ),
+      JobStatus.completed => (tr('Hand over to customer'), Icons.handshake_rounded, () => move(JobStatus.delivered)),
+      _ => (tr('Start work'), Icons.play_arrow_rounded, () => move(JobStatus.inProgress)),
+    };
+    if (step == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 10),
+      child: GradButton(step.$1, icon: step.$2, onPressed: step.$3),
+    );
+  }
+
   Widget _actions(Map<String, Object?> j) {
     final s = svc(context);
     final app = appOf(context);
     final status = j['status'] as String;
     final next = [for (final t in JobStatus.all) if (t != status && JobStatus.canMove(status, t)) t];
-    return SectionCard(title: tr('Actions'), children: [
+    return SectionCard(title: tr('More actions'), children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (next.isNotEmpty)
-          FilledButton.icon(
+          OutlinedButton.icon(
             icon: const Icon(Icons.swap_horiz),
             label: Text(tr('Change status')),
             onPressed: () async {
@@ -390,7 +522,8 @@ class _JobDetailState extends State<JobDetail> {
               refresh();
             },
           ),
-        if (app.can(Perm.invoicesCreate) && j['invoice_id'] == null && status != JobStatus.cancelled)
+        // For a finished job the big button above makes the bill.
+        if (app.can(Perm.invoicesCreate) && j['invoice_id'] == null && status != JobStatus.cancelled && status != JobStatus.completed)
           OutlinedButton.icon(
             icon: const Icon(Icons.receipt_long),
             label: Text(tr('Make invoice')),
@@ -443,10 +576,10 @@ class _JobDetailState extends State<JobDetail> {
         builder: (c, t) => SectionCard(title: tr('Charges'), children: [
           KV(tr('Labour'), money(t.labour)),
           KV(tr('Parts'), money(t.parts)),
-          KV(tr('Transport'), money(t.transport)),
+          if (t.transport > 0) KV(tr('Transport'), money(t.transport)),
           if (t.discount > 0) KV(tr('Discount'), '- ${money(t.discount)}'),
           KV(tr('Total'), money(t.total), bold: true),
-          KV(tr('Advance received'), money(t.advance)),
+          if (t.advance > 0) KV(tr('Advance received'), money(t.advance)),
           KV(tr('Remaining'), money(t.remaining), bold: true),
         ]),
       );
@@ -626,7 +759,7 @@ class _JobDetailState extends State<JobDetail> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.history, size: 18),
               title: Text(label(jobStatusLabels, r['to_status'])),
-              subtitle: Text([(r['at'] as String).replaceAll('T', ' ').substring(0, 16), r['display_name'], r['note']]
+              subtitle: Text([niceDate(Clock.dateKey(DateTime.parse(r['at'] as String).toUtc().add(const Duration(hours: 5)))), r['display_name'], r['note']]
                   .whereType<String>().join(' · ')),
             ),
         ]),

@@ -11,7 +11,7 @@ BoxDecoration raisedBox(BuildContext c, {double radius = 22, Color? color}) {
   return BoxDecoration(
     color: color ?? z.card,
     borderRadius: BorderRadius.circular(radius),
-    boxShadow: z.dark ? null : const [BoxShadow(color: Color(0x1A1C2033), offset: Offset(0, 8), blurRadius: 22)],
+    boxShadow: z.dark ? null : const [BoxShadow(color: Color(0x121C2033), offset: Offset(0, 5), blurRadius: 16)],
     border: z.dark ? Border.all(color: z.line) : null,
   );
 }
@@ -65,7 +65,7 @@ class Tile3D extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(s * .3),
               gradient: LinearGradient(
-                  colors: [Colors.white.withValues(alpha: .55), Colors.white.withValues(alpha: 0)],
+                  colors: [Colors.white.withValues(alpha: .28), Colors.white.withValues(alpha: 0)],
                   begin: Alignment.topCenter, end: Alignment.bottomCenter),
             ),
           ),
@@ -90,7 +90,7 @@ class GradButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null && !busy;
-    final g = colors ?? const [ZkColors.orange, ZkColors.pink];
+    final g = colors ?? const [Color(0xFFFF8A00), Color(0xFFF4511E)];
     return Semantics(
       button: true,
       enabled: on,
@@ -119,7 +119,7 @@ class GradButton extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(height),
                       gradient: LinearGradient(
-                          colors: [Colors.white.withValues(alpha: .32), Colors.white.withValues(alpha: 0)],
+                          colors: [Colors.white.withValues(alpha: .16), Colors.white.withValues(alpha: 0)],
                           begin: Alignment.topCenter, end: Alignment.bottomCenter),
                     ),
                   ),
@@ -545,7 +545,7 @@ class ZkBottomNav extends StatelessWidget {
                           shape: BoxShape.circle,
                           gradient: ZkColors.grad,
                           border: Border.all(color: z.card, width: 5),
-                          boxShadow: [BoxShadow(color: ZkColors.pink.withValues(alpha: .45), offset: const Offset(0, 8), blurRadius: 16)],
+                          boxShadow: [BoxShadow(color: const Color(0xFFF4511E).withValues(alpha: .4), offset: const Offset(0, 8), blurRadius: 16)],
                         ),
                         child: const Icon(Icons.add_rounded, color: Colors.white, size: 34),
                       ),
