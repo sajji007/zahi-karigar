@@ -39,7 +39,7 @@ void main() {
   });
 
   test('menu names and ready-made problems have an Urdu translation', () {
-    final all = [for (final n in navItems) n.label, for (final l in jobProblems.values) ...l, ...generalProblems];
+    final all = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', for (final n in navItems) n.label, for (final l in jobProblems.values) ...l, ...generalProblems];
     expect([for (final x in all) if (!urdu.containsKey(x)) x], isEmpty);
     expect(jobProblems.keys.where((k) => !serviceKeys.contains(k)), isEmpty);
   });
@@ -57,7 +57,7 @@ void main() {
     expect(dueInfo(job('2027-01-01'), '2026-12-31')!.$1, 'Tomorrow');
     expect(dueInfo({'status': 'new'}, '2026-12-12'), isNull);
     L10n.lang = 'ur';
-    expect(niceDate('2026-12-12T16:05'), '12 دسمبر 2026، شام 4:05');
+    expect(niceDate('2026-12-12T16:05'), '\u200F12 دسمبر 2026، شام 4:05');
   });
 
   test('placeholders and the typed word RESTORE are kept', () {

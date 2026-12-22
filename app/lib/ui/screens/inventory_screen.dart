@@ -91,7 +91,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         title: Text(r['name'] as String),
                         subtitle: Text('${tr('Sale price')} ${money(r['sale_price_minor'] as int)}\n${r['sku'] ?? ''}'),
                         trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text('${Qty.format(r['qty_milli'] as int)} ${r['unit']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          Text(ltr('${Qty.format(r['qty_milli'] as int)} ${r['unit']}'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                           if (out || low) ...[const Gap(4), Pill(out ? tr('Out of stock') : tr('Low stock'), col)],
                         ]),
                         onTap: () async {
@@ -195,7 +195,7 @@ class _ItemDetailState extends State<ItemDetail> {
           ]),
           body: PageList(children: [
             SectionCard(children: [
-              KV(tr('In stock'), '${Qty.format(it['qty_milli'] as int)} ${it['unit']}', bold: true),
+              KV(tr('In stock'), ltr('${Qty.format(it['qty_milli'] as int)} ${it['unit']}'), bold: true),
               KV(tr('Minimum stock'), Qty.format(it['min_qty_milli'] as int)),
               kvIf(tr('SKU / code'), it['sku'] as String?),
               kvIf(tr('Barcode'), it['barcode'] as String?),
@@ -220,7 +220,7 @@ class _ItemDetailState extends State<ItemDetail> {
                   title: Text(label(moveTypeLabels, m['type'])),
                   subtitle: Text('${niceDate(m['date'])}${m['note'] == null ? '' : ' · ${m['note']}'}'),
                   // The stored quantity may already carry a minus sign, so only its size is shown after + or -.
-                  trailing: Text('${MoveType.inbound.contains(m['type']) ? '+' : '-'}${Qty.format((m['qty_milli'] as int).abs())}  =  ${Qty.format(m['balance_after_milli'] as int)}'),
+                  trailing: Text(ltr('${MoveType.inbound.contains(m['type']) ? '+' : '-'}${Qty.format((m['qty_milli'] as int).abs())}  =  ${Qty.format(m['balance_after_milli'] as int)}')),
                 ),
             ]),
           ]),

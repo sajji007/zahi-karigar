@@ -19,12 +19,17 @@ import 'package:zahi_karigar/ui/screens/dashboard_screen.dart';
 import 'package:zahi_karigar/ui/screens/inventory_screen.dart';
 import 'package:zahi_karigar/ui/screens/invoices_screen.dart';
 import 'package:zahi_karigar/ui/screens/jobs_screen.dart';
+import 'package:zahi_karigar/ui/customer/customer_app.dart';
+import 'package:zahi_karigar/ui/customer/customer_requests.dart';
+import 'package:zahi_karigar/ui/screens/login_screen.dart';
 import 'package:zahi_karigar/ui/screens/search_screen.dart';
+import 'package:zahi_karigar/ui/screens/setup_wizard.dart';
 import 'package:zahi_karigar/ui/screens/welcome_screen.dart';
 import 'package:zahi_karigar/ui/shell.dart';
 import 'package:zahi_karigar/ui/theme.dart';
 
 import 'helpers.dart';
+import 'new_ui_test.dart' show FakeOnline;
 
 /// Saves pictures of the main screens, with sample data, for looking at the
 /// design. Runs only when ZK_SHOTS names a folder.
@@ -92,6 +97,10 @@ void main() {
       await s.bookings.save(customerId: people[0], technicianId: tech, title: 'AC service', start: '2026-12-12T11:00', end: '2026-12-12T12:00', location: 'House 12');
       await s.bookings.save(customerId: people[2], technicianId: tech, title: 'UPS check', start: '2026-12-13T16:00', end: '2026-12-13T17:00', location: 'Hasilpur Road');
       ids = {'customer': people[0], 'job': j1, 'job2': j2, 'invoice': inv, 'item': item};
+      final fake = FakeOnline();
+      s.marketplace.clientFactory = () => fake.client;
+      await s.settings.putSystem('market_url', 'https://karigar.test');
+      await s.customerMarket.signUp(name: 'Bilal', email: 'bilal@example.com', phone: '03002223344', password: 'customer-pass-1');
       app = AppState()
         ..services = s
         ..loading = false;
@@ -178,6 +187,10 @@ void main() {
         'invoice-detail': InvoiceDetail(id: ids['invoice']!),
         'item-detail': ItemDetail(id: ids['item']!),
         'search': const SearchScreen(),
+        'login': const LoginScreen(),
+        'wizard': const SetupWizard(),
+        'customer-home': CustomerShell(onLoggedOut: () {}),
+        'customer-request': const RequestDetailScreen(id: 'b1'),
         'welcome': const WelcomeScreen(),
       };
       for (final e in pages.entries) {

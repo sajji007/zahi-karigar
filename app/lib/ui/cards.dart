@@ -26,7 +26,8 @@ String niceDate(Object? key) {
   if (m == null) return k;
   final month = int.parse(m[2]!);
   if (month < 1 || month > 12) return k;
-  final d = '${int.parse(m[3]!)} ${(L10n.isUrdu ? _monthsUr : _monthsEn)[month - 1]} ${m[1]}';
+  // The invisible right-to-left mark keeps day, month and year together after an English code like INV-00002.
+  final d = '${L10n.isUrdu ? '\u200F' : ''}${int.parse(m[3]!)} ${(L10n.isUrdu ? _monthsUr : _monthsEn)[month - 1]} ${m[1]}';
   return m[4] == null ? d : '$d${L10n.isUrdu ? '،' : ','} ${niceTime('${m[4]}:${m[5]}')}';
 }
 
@@ -54,6 +55,9 @@ String niceTime(String hhmm) {
   if (days == 1) return (tr('Tomorrow'), ZkColors.blue);
   return (niceDate(due), ZkColors.blue);
 }
+
+/// Keeps "4 pcs" in that order inside Urdu text.
+String ltr(String s) => L10n.isUrdu ? '\u2066$s\u2069' : s;
 
 // ---------------------------------------------------------------- contact
 
@@ -526,6 +530,41 @@ const jobProblems = <String, List<String>>{
   'cat-water-filtration-services': ['Filter change', 'Low water flow', 'New installation'],
 };
 const generalProblems = ['Not starting', 'Makes noise', 'General service', 'Installation', 'Repair'];
+
+/// One of a few equal choices side by side, icon above the name.
+class ChoiceTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const ChoiceTile(this.icon, this.label, {super.key, required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final z = ZkColors.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? ZkColors.orange : z.field,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            height: 82,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, color: selected ? Colors.white : ZkColors.orange, size: 24),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: selected ? Colors.white : z.ink, fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Extra fields of a long form, folded until needed. They keep their values
 /// and are still checked on save; a wrong amount inside opens the section.

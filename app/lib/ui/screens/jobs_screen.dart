@@ -148,11 +148,11 @@ Future<String?> openJobForm(BuildContext context, {required String customerId, M
           final cat = cats.where((k) => k['id'] == categoryId).firstOrNull;
           final problems = (cat == null ? null : jobProblems[serviceKey(cat['name_en'] as String)]) ?? generalProblems;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            ContactRow([
               for (final t in JobType.all)
-                ChoiceBox(label(jobTypeLabels, t),
-                    icon: t == JobType.visit ? Icons.home_rounded : t == JobType.workshop ? Icons.storefront_rounded : Icons.support_agent_rounded,
-                    selected: jobType == t, onTap: () => setS(() => jobType = t)),
+                ChoiceTile(
+                    t == JobType.visit ? Icons.home_rounded : t == JobType.workshop ? Icons.storefront_rounded : Icons.support_agent_rounded,
+                    label(jobTypeLabels, t), selected: jobType == t, onTap: () => setS(() => jobType = t)),
             ]),
             if (jobType == JobType.visit) ...[
               const Gap(14),

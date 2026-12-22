@@ -64,6 +64,19 @@ end-to-end test passed against the local server. Earlier run: 61 automated tests
 - Repo was made public by the owner on 2026-12-19; checked: no keys, passwords or tokens in it.
 - Tests: server 52, app all pass (new: test/smart_test.dart). Not tried on a real phone yet. Server still not live.
 
+## 2026-12-22: version 1.4.0, one interface on every screen
+- Shared pieces in `app/lib/ui/cards.dart`: `ZkAppBar`, `RowCard`, `CardList`, `FilterRow`, `JobCard`, `JobSteps`, `niceDate`, `dueInfo`.
+  Every list and top bar uses them. New screens should too.
+- Home: money today, one search for customers/jobs/bills (`search_screen.dart`), "Needs attention", today's work, 7-day chart.
+- Job page: four steps and one big next-step button; call, WhatsApp and map. Job form: short, ready problems per service
+  (`jobProblems`), the rest under "More details".
+- Phone bar: Home, Jobs, +, Customers, More. Online orders moved into More (with a badge) until the server is live.
+- Fixed: `FormPage` hid all its fields behind the Save bar (since 1.2.0); detail labels were almost invisible; stock history
+  showed "--1"; about 60 texts had no Urdu (now covered by the l10n test).
+- No database change: shops keep their data when they update.
+- `test/shots_test.dart` saves pictures of the screens (set ZK_SHOTS). Pushing a branch named `ui-*` runs
+  `.github/workflows/preview.yml`: all tests plus those pictures on the branch `ui-shots`.
+
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.
 2. Create the licence signing key in the generator; back it up to USB; use its public key in builds.
