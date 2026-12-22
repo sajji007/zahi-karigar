@@ -246,8 +246,9 @@ class _BusinessProfilePageState extends State<BusinessProfilePage> {
             label: Text(tr(logo == null ? 'Add logo' : 'Change logo')),
             onPressed: () async {
               final dir = '${(await PlatformInfo.dataDir()).path}${Platform.pathSeparator}branding';
-              final f = await pickFileCopy(destDir: dir, imagesOnly: true);
-              if (f != null) setState(() => logo = f);
+              if (!context.mounted) return;
+              final f = await guard(context, () => pickFileCopy(destDir: dir, imagesOnly: true));
+              if (f != null && context.mounted) setState(() => logo = f);
             },
           ),
           if (logo != null) TextButton(onPressed: () => setState(() => logo = null), child: Text(tr('Remove'))),
@@ -388,7 +389,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
             onChanged: (v) async {
               await guard(context, () => svc(context).categories.save(
                   id: r['id'] as String, nameEn: r['name_en'] as String, nameUr: r['name_ur'] as String?, active: v));
-              setState(() => token++);
+              if (mounted) setState(() => token++);
             },
           ),
         ]),
@@ -573,7 +574,7 @@ class _UserOverridesPageState extends State<UserOverridesPage> {
                 ],
                 onChanged: (v) async {
                   await guard(context, () => s.auth.setUserOverride(widget.userId, p, v == 'role' ? null : v == 'allow'));
-                  setState(() => token++);
+                  if (mounted) setState(() => token++);
                 },
               ),
             ),
@@ -605,7 +606,7 @@ class _RolesPageState extends State<RolesPage> {
           final id = await guard(context, () => s.auth.createRole(n.trim(), {}));
           if (id != null && context.mounted) {
             await openPage(context, RoleEditor(roleId: id, name: n.trim()));
-            setState(() => token++);
+            if (mounted) setState(() => token++);
           }
         },
       ),
@@ -623,7 +624,7 @@ class _RolesPageState extends State<RolesPage> {
                   ? null
                   : () async {
                       await openPage(context, RoleEditor(roleId: r['id'] as String, name: roleLabel({'code': r['code'], 'name': r['name']})));
-                      setState(() => token++);
+                      if (mounted) setState(() => token++);
                     },
             ),
         ]),
@@ -758,13 +759,15 @@ class _LicensePageState extends State<LicensePage> {
     final st = await guard(context, () => app.s.license.install(text));
     if (st == null || !mounted) return;
     app.setLicense(st);
+    if (!mounted) return;
     setState(() => token++);
     toast(context, tr(st.message), error: st.readOnly);
   }
 
   Future<void> _fromFile() async {
     final dir = '${(await PlatformInfo.dataDir()).path}${Platform.pathSeparator}incoming';
-    final f = await pickFileCopy(destDir: dir);
+    if (!mounted) return;
+    final f = await guard(context, () => pickFileCopy(destDir: dir));
     if (f == null) return;
     final text = await File(f).readAsString();
     await File(f).delete();

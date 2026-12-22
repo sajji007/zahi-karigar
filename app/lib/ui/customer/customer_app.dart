@@ -428,6 +428,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     );
     if (picked == null || !mounted) return;
     await cust(context).saveArea(picked.isEmpty ? null : picked);
+    if (!mounted) return;
     setState(() {
       area = picked.isEmpty ? null : picked;
       karigars = null;

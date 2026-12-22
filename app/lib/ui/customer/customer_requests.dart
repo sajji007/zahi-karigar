@@ -453,7 +453,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   final comment = TextEditingController();
   bool busy = false;
 
-  void _reload() => setState(() => token++);
+  void _reload() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   Future<void> _act(Map<String, dynamic> b, String action) async {
     String? rupees, note;

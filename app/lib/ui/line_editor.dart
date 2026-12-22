@@ -19,7 +19,7 @@ class LinesEditor extends StatefulWidget {
 class _LinesEditorState extends State<LinesEditor> {
   Future<void> _edit([int? index]) async {
     final l = await lineDialog(context, existing: index == null ? null : widget.lines[index]);
-    if (l == null) return;
+    if (l == null || !mounted) return;
     setState(() => index == null ? widget.lines.add(l) : widget.lines[index] = l);
     widget.onChanged();
   }

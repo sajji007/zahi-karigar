@@ -144,8 +144,9 @@ class _SetupWizardState extends State<SetupWizard> {
             label: Text(logoPath == null ? tr('Add logo (optional)') : tr('Change logo')),
             onPressed: () async {
               final dir = await PlatformInfo.dataDir();
-              final path = await pickFileCopy(destDir: '${dir.path}/branding', imagesOnly: true);
-              if (path != null) setState(() => logoPath = path);
+              if (!context.mounted) return;
+              final path = await guard(context, () => pickFileCopy(destDir: '${dir.path}/branding', imagesOnly: true));
+              if (path != null && context.mounted) setState(() => logoPath = path);
             },
           ),
           if (logoPath != null) const Icon(Icons.check_circle_rounded, color: ZkColors.green),

@@ -223,7 +223,10 @@ class CustomerDetail extends StatefulWidget {
 
 class _CustomerDetailState extends State<CustomerDetail> {
   int token = 0;
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

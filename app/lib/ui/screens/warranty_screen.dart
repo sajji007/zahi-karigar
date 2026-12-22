@@ -20,7 +20,10 @@ class WarrantyScreen extends StatefulWidget {
 
 class _WarrantyScreenState extends State<WarrantyScreen> {
   int token = 0;
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

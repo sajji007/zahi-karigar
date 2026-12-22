@@ -2,8 +2,8 @@
 # Zahi Tech License Generator for Windows. Downloads appear under
 # Actions > this run > Artifacts.
 #
-# Test builds: the Android APK is signed with a debug key, which is only for
-# testing. Play Store builds need Zahi Tech's own release key later.
+# Android signing: the repository secret ZK_ANDROID_KEY (docs/BUILD.md). Without
+# it the APK gets a one-time debug key and cannot update an installed app.
 # Licences: set the repository variable ZK_LICENSE_PUBKEYS (License Generator >
 # Signing key) so the app accepts your licences. Without it the app runs in
 # its 30-day trial only.
@@ -70,6 +70,12 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # With the repository secret ZK_ANDROID_KEY every APK gets the same signature, so an update
+      # installs over the old app and keeps its data. Without it a one-time test key is used.
+      - name: Signing key
+        env:
+          ZK_ANDROID_KEY: ${{ secrets.ZK_ANDROID_KEY }}
+        run: bash scripts/android_key.sh
       - name: Build APK
         working-directory: app
         run: |
@@ -78,6 +84,7 @@ jobs:
             "--dart-define=ZK_LICENSE_PUBKEYS=$ZK_LICENSE_PUBKEYS"
           mkdir -p ../out
           cp build/app/outputs/flutter-apk/app-release.apk "../out/ZahiKarigar-$APP_VERSION-test.apk"
+          rm -f android/key.properties android/app/zahi.p12
       - uses: actions/upload-artifact@v4
         with:
           name: ZahiKarigar-Android-APK
@@ -156,4 +163,4 @@ jobs:
           gh release delete test-build --yes --cleanup-tag || true
           gh release create test-build files/* --prerelease --target "$GITHUB_SHA" \
             --title "Latest test build (#${{ github.run_number }})" \
-            --notes "Test build only. The Android APK is signed with a test key and is not for the Play Store or for customers. Windows: run ZahiKarigarPro-Setup. License Generator is for Zahi Tech only."
+            --notes "Test build only. The Android APK is not for the Play Store or for customers. Windows: run ZahiKarigarPro-Setup. License Generator is for Zahi Tech only."

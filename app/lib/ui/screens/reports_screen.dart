@@ -132,7 +132,7 @@ class _ReportViewState extends State<ReportView> {
                 final a = await pickDateKey(context, initial: from);
                 if (a == null || !context.mounted) return;
                 final b = await pickDateKey(context, initial: to);
-                if (b == null) return;
+                if (b == null || !mounted) return;
                 setState(() {
                   preset = 'custom';
                   from = a.compareTo(b) <= 0 ? a : b;

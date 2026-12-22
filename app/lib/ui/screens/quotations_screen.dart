@@ -35,7 +35,7 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
           ? FloatingActionButton.extended(
               onPressed: () async {
                 await openQuotationForm(context);
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               },
               icon: const Icon(Icons.request_quote),
               label: Text(tr('New quotation')))
@@ -65,7 +65,7 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                         ]),
                         onTap: () async {
                           await openPage(context, QuotationDetail(id: r['id'] as String));
-                          setState(() => token++);
+                          if (mounted) setState(() => token++);
                         },
                       );
                     },
@@ -206,7 +206,10 @@ class QuotationDetail extends StatefulWidget {
 
 class _QuotationDetailState extends State<QuotationDetail> {
   int token = 0;
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

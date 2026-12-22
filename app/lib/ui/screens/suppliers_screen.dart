@@ -33,7 +33,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
           ? FloatingActionButton.extended(
               onPressed: () async {
                 await supplierForm(context);
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               },
               icon: const Icon(Icons.add_business),
               label: Text(tr('New supplier')))
@@ -57,7 +57,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                             : Text('${tr('We owe')} ${money(r['balance_minor'] as int)}', style: const TextStyle(color: ZkColors.red)),
                         onTap: () async {
                           await openPage(context, SupplierDetail(id: r['id'] as String));
-                          setState(() => token++);
+                          if (mounted) setState(() => token++);
                         },
                       ),
                   ]),
@@ -104,7 +104,10 @@ class SupplierDetail extends StatefulWidget {
 
 class _SupplierDetailState extends State<SupplierDetail> {
   int token = 0;
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

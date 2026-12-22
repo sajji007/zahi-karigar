@@ -49,7 +49,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   } else {
                     await receivePaymentDialog(context);
                   }
-                  setState(() => token++);
+                  if (mounted) setState(() => token++);
                 },
                 itemBuilder: (_) => [
                   if (app.can(Perm.invoicesCreate)) PopupMenuItem(value: 'inv', child: Text(tr('New invoice (counter sale)'))),
@@ -89,7 +89,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         trailing: Text(money(p['amount_minor'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),
                         onTap: () async {
                           await paymentActions(context, p);
-                          setState(() => token++);
+                          if (mounted) setState(() => token++);
                         },
                       ),
                   ]),
@@ -135,7 +135,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     ]),
               onTap: () async {
                 await openPage(context, InvoiceDetail(id: r['id'] as String));
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               },
             );
           },
@@ -245,7 +245,10 @@ class InvoiceDetail extends StatefulWidget {
 
 class _InvoiceDetailState extends State<InvoiceDetail> {
   int token = 0;
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

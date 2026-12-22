@@ -61,7 +61,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           ? FloatingActionButton.extended(
               onPressed: () async {
                 await bookingForm(context, date: Clock.dateKey(anchor));
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               },
               icon: const Icon(Icons.event_available),
               label: Text(tr('New booking')))
@@ -183,7 +183,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             b['status'] == 'scheduled' ? ZkColors.blue : b['status'] == 'done' ? ZkColors.green2 : const Color(0xFF7A8099)),
         onTap: () async {
           await bookingActions(context, b);
-          setState(() => token++);
+          if (mounted) setState(() => token++);
         },
       );
 
@@ -214,7 +214,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       padding: const EdgeInsets.all(8),
       childAspectRatio: 1.1,
       children: [
-        for (final w in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) Center(child: Text(tr(w), style: const TextStyle(fontWeight: FontWeight.bold))),
+        for (final w in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(w), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))),
         for (var i = 0; i < lead; i++) const SizedBox(),
         for (var d = 1; d <= days; d++)
           Builder(builder: (c) {
@@ -225,12 +225,22 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 anchor = DateTime(anchor.year, anchor.month, d);
                 mode = 'day';
               }),
-              child: Card(
-                color: key == today ? Theme.of(context).colorScheme.primaryContainer : null,
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text('$d'),
-                  if (n > 0) CircleAvatar(radius: 10, child: Text('$n', style: const TextStyle(fontSize: 11))),
-                ]),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                margin: const EdgeInsets.all(2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: n > 0 ? ZkColors.orange.withValues(alpha: .16) : ZkColors.of(context).card,
+                  borderRadius: BorderRadius.circular(12),
+                  border: key == today ? Border.all(color: ZkColors.orange, width: 2) : null,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$d', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (n > 0) Text('● $n', style: const TextStyle(fontSize: 11, color: ZkColors.orange, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
               ),
             );
           }),

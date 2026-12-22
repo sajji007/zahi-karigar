@@ -31,7 +31,10 @@ class _BackupScreenState extends State<BackupScreen> {
   int token = 0;
   bool busy = false;
 
-  void _reload() => setState(() => token++);
+  void _reload() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   Future<Map<String, String?>> _load() async {
     final st = svc(context).settings;
@@ -169,7 +172,7 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _pickFolder() async {
-    final d = await FilePicker.getDirectoryPath(dialogTitle: tr('Choose backup folder'));
+    final d = await guard(context, () => FilePicker.getDirectoryPath(dialogTitle: tr('Choose backup folder')));
     if (d != null) await _setSetting('backup_dir', d);
   }
 
@@ -180,7 +183,7 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _backupToPicked() async {
-    final d = await FilePicker.getDirectoryPath(dialogTitle: tr('Choose USB drive or folder'));
+    final d = await guard(context, () => FilePicker.getDirectoryPath(dialogTitle: tr('Choose USB drive or folder')));
     if (d != null) await _backupTo(d);
   }
 

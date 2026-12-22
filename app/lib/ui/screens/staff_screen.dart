@@ -44,7 +44,7 @@ class _StaffScreenState extends State<StaffScreen> {
             ? FloatingActionButton.extended(
                 onPressed: () async {
                   await staffForm(context);
-                  setState(() => token++);
+                  if (mounted) setState(() => token++);
                 },
                 icon: const Icon(Icons.person_add),
                 label: Text(tr('Add staff')))
@@ -66,7 +66,7 @@ class _StaffScreenState extends State<StaffScreen> {
                             : null,
                         onTap: () async {
                           await openPage(context, StaffDetail(id: r['id'] as String));
-                          setState(() => token++);
+                          if (mounted) setState(() => token++);
                         },
                       ),
                   ]),
@@ -172,7 +172,10 @@ class StaffDetail extends StatefulWidget {
 class _StaffDetailState extends State<StaffDetail> {
   int token = 0;
   late String month = svc(context).ctx.clock.today().substring(0, 7);
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -55,7 +55,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ? FloatingActionButton.extended(
               onPressed: () async {
                 await itemForm(context);
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               },
               icon: const Icon(Icons.add),
               label: Text(tr('New item')))
@@ -96,7 +96,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         ]),
                         onTap: () async {
                           await openPage(context, ItemDetail(id: r['id'] as String));
-                          setState(() => token++);
+                          if (mounted) setState(() => token++);
                         },
                       );
                     },
@@ -190,7 +190,7 @@ class _ItemDetailState extends State<ItemDetail> {
             if (app.can(Perm.inventoryManage) && !app.readOnly)
               IconButton(icon: const Icon(Icons.edit), tooltip: tr('Edit'), onPressed: () async {
                 await itemForm(context, existing: it);
-                setState(() => token++);
+                if (mounted) setState(() => token++);
               }),
           ]),
           body: PageList(children: [

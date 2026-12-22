@@ -38,7 +38,10 @@ class _MarketScreenState extends State<MarketScreen> {
   int token = 0;
   String filter = 'open';
 
-  void _reload() => setState(() => token++);
+  void _reload() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +268,10 @@ class MarketBookingPage extends StatefulWidget {
 
 class _MarketBookingPageState extends State<MarketBookingPage> {
   int token = 0;
-  void _reload() => setState(() => token++);
+  void _reload() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {

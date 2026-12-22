@@ -306,7 +306,10 @@ class JobDetail extends StatefulWidget {
 
 class _JobDetailState extends State<JobDetail> {
   int token = 0;
-  void refresh() => setState(() => token++);
+  void refresh() {
+    // The page may have been closed while the work was still running.
+    if (mounted) setState(() => token++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -736,14 +739,16 @@ class _JobDetailState extends State<JobDetail> {
                 SimpleDialogOption(onPressed: () => Navigator.pop(c, ImageSource.camera), child: ListTile(leading: const Icon(Icons.photo_camera), title: Text(tr('Camera')))),
                 SimpleDialogOption(onPressed: () => Navigator.pop(c, ImageSource.gallery), child: ListTile(leading: const Icon(Icons.photo), title: Text(tr('Gallery')))),
               ]));
-      if (src == null) return;
-      final x = await ImagePicker().pickImage(source: src, maxWidth: 1600, imageQuality: 80);
+      if (src == null || !mounted) return;
+      // Without camera permission this fails; guard shows why instead of doing nothing.
+      final x = await guard(context, () => ImagePicker().pickImage(source: src, maxWidth: 1600, imageQuality: 80));
       if (x == null) return;
       await Directory(dir).create(recursive: true);
       path = '$dir/${newId()}.jpg';
       await File(path).writeAsBytes(await x.readAsBytes(), flush: true);
     } else {
-      path = await pickFileCopy(destDir: dir, imagesOnly: true);
+      if (!mounted) return;
+      path = await guard(context, () => pickFileCopy(destDir: dir, imagesOnly: true));
     }
     if (path == null || !mounted) return;
     await guard(context, () => s.jobs.addPhoto(widget.id, kind, path!));

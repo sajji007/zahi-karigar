@@ -40,3 +40,30 @@ jobs:
           echo "$GITHUB_SHA" > sha.txt
           git add -A && git commit -qm "Pictures for $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
+
+  # Only for commits with [sign] in the message: proves that a build signed through
+  # scripts/android_key.sh carries that key, using a throwaway key made here.
+  sign:
+    if: contains(github.event.head_commit.message, '[sign]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - name: Build with a throwaway key and compare
+        run: |
+          keytool -genkeypair -keystore /tmp/t.p12 -storetype PKCS12 -storepass throwaway1 -alias zahi \
+            -keyalg RSA -keysize 2048 -validity 100 -dname "CN=Throwaway"
+          export ZK_ANDROID_KEY="throwaway1:$(base64 -w0 /tmp/t.p12)"
+          bash scripts/android_key.sh
+          (cd app && flutter pub get && flutter build apk --release)
+          want=$(keytool -list -v -keystore /tmp/t.p12 -storepass throwaway1 | grep SHA256: | head -1 | tr -d ' :' | sed 's/SHA256//' | tr A-F a-f)
+          got=$("$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "want $want"; echo "got  $got"; test "$want" = "$got"
