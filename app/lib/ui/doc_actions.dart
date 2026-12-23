@@ -36,9 +36,14 @@ Future<void> openWhatsApp(BuildContext context, {required String? phone, require
     toast(context, tr('This customer has no valid mobile number.'), error: true);
     return;
   }
-  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) {
-    toast(context, tr('Could not open WhatsApp.'), error: true);
+  bool ok;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    ok = false; // no WhatsApp or browser on this device
+  }
+  if (!ok) {
+    if (context.mounted) toast(context, tr('Could not open WhatsApp.'), error: true);
     return;
   }
   if (context.mounted) {

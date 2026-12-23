@@ -64,6 +64,6 @@ jobs:
           export ZK_ANDROID_KEY="throwaway1:$(base64 -w0 /tmp/t.p12)"
           bash scripts/android_key.sh
           (cd app && flutter pub get && flutter build apk --release)
-          want=$(keytool -list -v -keystore /tmp/t.p12 -storepass throwaway1 | grep SHA256: | head -1 | tr -d ' :' | sed 's/SHA256//' | tr A-F a-f)
+          want=$(keytool -list -v -keystore /tmp/t.p12 -storepass throwaway1 | grep SHA256: | head -1 | tr -d ' :\t' | sed 's/SHA256//' | tr A-F a-f)
           got=$("$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
           echo "want $want"; echo "got  $got"; test "$want" = "$got"

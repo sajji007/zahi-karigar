@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/money.dart';
 import '../../core/permissions.dart';
@@ -314,12 +313,11 @@ class _MarketBookingPageState extends State<MarketBookingPage> {
             if (phone != null)
               Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
-                    onPressed: () => launchUrl(Uri.parse('tel:$phone'), mode: LaunchMode.externalApplication),
+                    onPressed: () => callPhone(context, '$phone'),
                     icon: const Icon(Icons.call), label: Text(tr('Call'))),
                 if (whatsappNumber(phone) != null)
                   OutlinedButton.icon(
-                      onPressed: () => launchUrl(Uri.parse('https://wa.me/${whatsappNumber(phone)}'),
-                          mode: LaunchMode.externalApplication),
+                      onPressed: () => chatWhatsApp(context, phone),
                       icon: const Icon(Icons.chat), label: Text(tr('WhatsApp'))),
               ]),
             if (canEdit) ...[

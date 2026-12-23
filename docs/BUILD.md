@@ -46,6 +46,13 @@ Key rotation: pass several keys separated by `;` (`KID1:KEY1;KID2:KEY2`).
 
 ### 2.2 Android release keystore (one keystore, forever)
 
+**GitHub builds:** add the repository secret `ZK_ANDROID_KEY` (Settings > Secrets and variables > Actions). Its value is one
+line, `password:base64 of the PKCS12 key file` with the alias `zahi`. `scripts/android_key.sh` uses it, and every APK then
+installs over the one before. The first signed APK still needs the old test app removed once. Keep a copy of the line
+offline: if it is lost, installed apps can never be updated again.
+
+**Own PC:**
+
 Android only installs an update if it is signed with the same key as the version already installed.
 
 ```bash

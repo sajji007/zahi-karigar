@@ -77,6 +77,15 @@ end-to-end test passed against the local server. Earlier run: 61 automated tests
 - `test/shots_test.dart` saves pictures of the screens (set ZK_SHOTS). Pushing a branch named `ui-*` runs
   `.github/workflows/preview.yml`: all tests plus those pictures on the branch `ui-shots`.
 
+## 2026-12-23: version 1.4.1, full test round
+- `crawl_test.dart` presses every button on every screen (about 450 per language) on a small phone. It found and we fixed:
+  errors when a page is closed while a backup still runs (all pages), month calendar too tight, no message when WhatsApp
+  cannot open, no message when camera or file access is refused.
+- A fresh install can bring the shop back from a backup file (`FileRestoreScreen`). Sharing a backup shows the recovery key first.
+- `scripts/test_online.sh` runs the app against a local copy of the online server; now part of every build.
+- Stable Android signing through the secret `ZK_ANDROID_KEY` (docs/BUILD.md 2.2). The owner adds the secret.
+- Online marketplace: not live yet, the owner will do it later.
+
 ## Next steps (need Zahi Tech / real devices)
 1. Install Flutter + Android Studio + Visual Studio on a Windows PC; run `scripts/build_windows.ps1` and `scripts/build_android.sh`.
 2. Create the licence signing key in the generator; back it up to USB; use its public key in builds.

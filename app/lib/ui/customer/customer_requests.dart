@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/money.dart';
 import '../../l10n/strings.dart';
 import '../../services/base.dart' show whatsappNumber;
+import '../cards.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../screens/welcome_screen.dart' show customerColors, fmtWhen;
@@ -607,7 +607,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                       child: Row(children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('tel:$phone'), mode: LaunchMode.externalApplication),
+                            onPressed: () => callPhone(context, '$phone'),
                             icon: const Icon(Icons.call_rounded), label: Text(tr('Call')),
                           ),
                         ),
@@ -616,7 +616,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(foregroundColor: ZkColors.green),
-                              onPressed: () => launchUrl(Uri.parse('https://wa.me/$wa'), mode: LaunchMode.externalApplication),
+                              onPressed: () => chatWhatsApp(context, wa),
                               icon: const Icon(Icons.chat_rounded), label: Text(tr('WhatsApp')),
                             ),
                           ),
