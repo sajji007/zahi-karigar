@@ -748,7 +748,7 @@ class _JobDetailState extends State<JobDetail> {
       await File(path).writeAsBytes(await x.readAsBytes(), flush: true);
     } else {
       if (!mounted) return;
-      path = await guard(context, () => pickFileCopy(destDir: dir, imagesOnly: true));
+      path = await guard<String?>(context, () => pickFileCopy(destDir: dir, imagesOnly: true));
     }
     if (path == null || !mounted) return;
     await guard(context, () => s.jobs.addPhoto(widget.id, kind, path!));
