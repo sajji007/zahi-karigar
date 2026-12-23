@@ -1,0 +1,137 @@
+Resolving dependencies...
+Downloading packages...
+  android_file_picker 2.4.0 (2.4.1 available)
+  archive 4.7.1 (4.8.0 available)
+  bidi 2.0.13 (3.0.1 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  file_picker 13.6.1 (13.6.3 available)
+  file_picker_darwin 2.7.0 (2.7.1 available)
+  file_picker_web 4.3.0 (4.4.0 available)
+  flutter_local_notifications 23.0.4 (23.2.0 available)
+  flutter_local_notifications_web 2.0.0 (2.1.1 available)
+  flutter_local_notifications_windows 4.0.1 (4.1.0 available)
+  image 4.13.1 (4.14.0 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.13.0 (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pdf 3.13.1 (3.14.0 available)
+  pdf_widget_wrapper 1.0.4 (1.0.5 available)
+  printing 5.15.1 (6.0.0 available)
+  qr 3.0.3 (4.0.1 available)
+  sqflite 2.4.7 (2.4.8 available)
+  sqflite_android 2.4.7 (2.4.8 available)
+  sqflite_common 2.5.18 (2.5.19 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+Got dependencies!
+32 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+
+::group::✅ Passing tests
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/smart_test.dart: the problem text finds the right service
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/smart_test.dart: fee plan in plain words
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/migration_test.dart: upgrade adds the change, keeps data, and saves a copy first
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/migration_test.dart: a failing upgrade changes nothing and keeps the safety copy
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/l10n_test.dart: every tr() text in lib/ has an Urdu translation
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/l10n_test.dart: menu names and ready-made problems have an Urdu translation
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/l10n_test.dart: dates and times read easily in both languages
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/l10n_test.dart: placeholders and the typed word RESTORE are kept
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/l10n_test.dart: label maps and messages with values are translated
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/market_ui_test.dart: online orders: en 1366x768
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/restore_file_test.dart: a fresh install brings the shop back from a backup file: en
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/market_ui_test.dart: online orders: ur 1366x768
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/market_ui_test.dart: online orders: en 400x860
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/restore_file_test.dart: a fresh install brings the shop back from a backup file: ur
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/market_ui_test.dart: online orders: ur 400x860
+::endgroup::
+::group::⏭️ Skipped tests
+⏭️ /home/runner/work/zahi-karigar/zahi-karigar/app/test/shots_test.dart: screen pictures (set ZK_SHOTS to a folder) (skipped)
+Skip: ZK_SHOTS not set
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: a new customer can be typed in and saved: en
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: a new job from ready choices, small phone: en
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: big button takes a job from start to finished: en
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: home, search and menu fit a small phone: en
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: a new customer can be typed in and saved: ur
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: a new job from ready choices, small phone: ur
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: big button takes a job from start to finished: ur
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/ui_smoke_test.dart: every screen opens: en 1366x768
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/interface_test.dart: home, search and menu fit a small phone: ur
+::endgroup::
+::group::⏭️ Skipped tests
+⏭️ /home/runner/work/zahi-karigar/zahi-karigar/app/test/license_build_key_test.dart: generator licence activates with the build-time public key (skipped)
+Skip: Pass ZK_LICENSE_PUBKEYS and ZK_TEST_LICENSE_FILE to run
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Login and permissions password and PIN login, lockout after 5 wrong tries
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Login and permissions technician cannot see money or other technicians' jobs; receptionist cannot see reports
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Login and permissions owner can customise a role; last owner is protected
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: License trial, read-only on expiry (data kept), activation with signed file
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Backup and restore only users allowed to restore can see the recovery key
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Backup and restore encrypted backup, preview, wrong key, restore with safety backup
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Backup and restore automatic backup keeps only the newest copies
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Database safety reopening keeps data and does not re-seed or re-migrate
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Database safety a failed operation leaves no half-written records (transaction rollback)
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Database safety database from a newer app version is refused
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Bookings, warranty, messages technician double booking is detected
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Bookings, warranty, messages warranty claim opens a repeat job; expired warranty cannot be claimed
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/security_backup_test.dart: Bookings, warranty, messages WhatsApp message in Urdu opens wa.me with the right number, no automation
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Customers auto ID, duplicate detection, search, archive and delete protection
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Job, parts, invoice, partial payment AC repair from job card to paid invoice, with correct stock and profit
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Job, parts, invoice, partial payment unpaid invoice is receivable, not cash, but counts in profit
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Job, parts, invoice, partial payment cancelling a job returns its parts to stock and reverses cost
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Job, parts, invoice, partial payment no negative stock unless authorised
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Quotations draft -> sent -> approved offline -> job and invoice
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Credit notes and refunds returning a sold part puts it back in stock and reverses revenue
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Accounts / khata owner investment and transfers are not profit; expenses reduce it
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Accounts / khata daily closing records the difference and locks the day
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/ui_smoke_test.dart: every screen opens: ur 1366x768
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Suppliers and purchases purchase on credit, part payment, return
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Staff and payroll advance deducted from salary; second payment for the month is blocked
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/business_flow_test.dart: Reports all 19 reports build without errors
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: start, customer app and cloud backup: en 1366x768
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/ui_smoke_test.dart: every screen opens: en 400x860
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: start, customer app and cloud backup: ur 1366x768
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: start, customer app and cloud backup: en 400x860
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/ui_smoke_test.dart: every screen opens: ur 400x860
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: is off until the owner connects, and makes no network calls
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: start, customer app and cloud backup: ur 400x860
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: connect logs in as a karigar and keeps the session
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: a session ended on the server is forgotten here
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: no internet gives a friendly error
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: actions send the right request
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: a confirmed booking becomes a local customer and visit job once
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: a new phone number makes a new customer
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: disconnect works even when the server cannot be reached
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: alerts: the first check sets the starting point, later checks bring new requests
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: alerts show a notification for changes and can be turned off
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: share link uses the online account id
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/marketplace_test.dart: asking for a new area
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/pdf_test.dart: all documents print as PDF (en)
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/pdf_test.dart: all documents print as PDF (ur)
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: start, customer app and cloud backup: en 360x640
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: start, customer app and cloud backup: ur 360x640
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/new_ui_test.dart: phone menu: bottom bar with new job button and the More sheet
+::endgroup::
+::group::⏭️ Skipped tests
+⏭️ /home/runner/work/zahi-karigar/zahi-karigar/app/test/online_e2e_test.dart: karigar signs up by email, customer books, cloud backup moves the shop to a new device (skipped)
+Skip: Set ZK_E2E_URL to run against a local server
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/crawl_test.dart: every button on every screen: en
+CRAWL en: pressed 455, forms 35: New customer, Expense, New booking, Other income, Move money between accounts, Owner put money in, Owner took money out, Add cash / bank / wallet account, New item, New supplier, Add staff, Booking confirmation, Technician assigned, Quotation, Job completed, Invoice, Payment received, Payment reminder, Warranty expiry reminder, Next service reminder, Feedback request, کاروباری پروفائل, انوائسز، کوٹیشنز اور پرنٹنگ, New job, Edit customer, Credit note / return, Adjustment (added), Adjustment (removed), Damaged, Edit item, Pay supplier · Bahawalpur Electric Store, Edit supplier, Pay salary · 2026-12, Give advance, Edit staff
+✅ /home/runner/work/zahi-karigar/zahi-karigar/app/test/crawl_test.dart: every button on every screen: ur
+CRAWL ur: pressed 454, forms 35: نیا گاہک, خرچہ, نئی بکنگ, دیگر آمدنی, اکاؤنٹس کے درمیان رقم منتقل کریں, مالک نے رقم ڈالی, مالک نے رقم نکالی, کیش / بینک / والٹ اکاؤنٹ شامل کریں, نیا آئٹم, نیا سپلائر, اسٹاف شامل کریں, بکنگ کی تصدیق, ٹیکنیشن مقرر ہو گیا, کوٹیشن, جاب مکمل ہو گئی, انوائس, ادائیگی وصول ہو گئی, ادائیگی کی یاد دہانی, وارنٹی ختم ہونے کی یاد دہانی, اگلی سروس کی یاد دہانی, رائے کی درخواست, کاروباری پروفائل, انوائسز، کوٹیشنز اور پرنٹنگ, نئی جاب, گاہک میں تبدیلی, کریڈٹ نوٹ / واپسی, ایڈجسٹمنٹ (اضافہ), ایڈجسٹمنٹ (کمی), خراب, آئٹم میں تبدیلی, سپلائر کو ادائیگی · Bahawalpur Electric Store, سپلائر میں تبدیلی, تنخواہ دیں · 2026-12, ایڈوانس دیں, اسٹاف میں تبدیلی
+::endgroup::
+
+🎉 75 tests passed, 3 skipped.

@@ -1,0 +1,55 @@
+Resolving dependencies...
+Downloading packages...
+  android_file_picker 2.4.0 (2.4.1 available)
+  archive 4.7.1 (4.8.0 available)
+  bidi 2.0.13 (3.0.1 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  file_picker 13.6.1 (13.6.3 available)
+  file_picker_darwin 2.7.0 (2.7.1 available)
+  file_picker_web 4.3.0 (4.4.0 available)
+  flutter_local_notifications 23.0.4 (23.2.0 available)
+  flutter_local_notifications_web 2.0.0 (2.1.1 available)
+  flutter_local_notifications_windows 4.0.1 (4.1.0 available)
+  image 4.13.1 (4.14.0 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.13.0 (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pdf 3.13.1 (3.14.0 available)
+  pdf_widget_wrapper 1.0.4 (1.0.5 available)
+  printing 5.15.1 (6.0.0 available)
+  qr 3.0.3 (4.0.1 available)
+  sqflite 2.4.7 (2.4.8 available)
+  sqflite_android 2.4.7 (2.4.8 available)
+  sqflite_common 2.5.18 (2.5.19 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+Got dependencies!
+32 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing app...                                                
+
+   info • Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' • lib/services/auth_service.dart:198:9 • use_null_aware_elements
+   info • Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' • lib/services/auth_service.dart:199:9 • use_null_aware_elements
+   info • Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' • lib/services/auth_service.dart:201:9 • use_null_aware_elements
+   info • Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' • lib/services/warranty_service.dart:121:8 • use_null_aware_elements
+   info • The parameter name 'old' doesn't match the name 'oldWidget' in the overridden method. Try changing the name to 'oldWidget' • lib/ui/common.dart:167:47 • avoid_renaming_method_parameters
+   info • Unnecessary use of string interpolation. Try replacing the string literal with the variable name • lib/ui/customer/customer_requests.dart:610:65 • unnecessary_string_interpolations
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check. Guard a 'State.context' use with a 'mounted' check on the State, and other BuildContext use with a 'mounted' check on the BuildContext • lib/ui/screens/accounts_screen.dart:136:41 • use_build_context_synchronously
+   info • 'getDirectoryPath' is deprecated and shouldn't be used. Use pickDirectory() instead, which returns a Uri. On Android a path is often not readable by the app, while the content:// URI is. This will be removed in a future major version. Try replacing the use of the deprecated member with the replacement • lib/ui/screens/backup_screen.dart:175:53 • deprecated_member_use
+   info • 'getDirectoryPath' is deprecated and shouldn't be used. Use pickDirectory() instead, which returns a Uri. On Android a path is often not readable by the app, while the content:// URI is. This will be removed in a future major version. Try replacing the use of the deprecated member with the replacement • lib/ui/screens/backup_screen.dart:186:53 • deprecated_member_use
+   info • Unnecessary use of string interpolation. Try replacing the string literal with the variable name • lib/ui/screens/market_screen.dart:316:57 • unnecessary_string_interpolations
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check. Guard a 'State.context' use with a 'mounted' check on the State, and other BuildContext use with a 'mounted' check on the BuildContext • lib/ui/screens/setup_wizard.dart:148:40 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps. Try rewriting the code to not use the 'BuildContext', or guard the use with a 'mounted' check • lib/ui/screens/setup_wizard.dart:225:23 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps. Try rewriting the code to not use the 'BuildContext', or guard the use with a 'mounted' check • lib/ui/screens/setup_wizard.dart:226:28 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check. Guard a 'State.context' use with a 'mounted' check on the State, and other BuildContext use with a 'mounted' check on the BuildContext • lib/ui/screens/staff_screen.dart:334:35 • use_build_context_synchronously
+
+14 issues found. (ran in 10.0s)
